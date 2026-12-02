@@ -730,7 +730,11 @@
     return a.join(', ');
   };
   const parseISO = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
-  const addDiasUteis = (dt, n) => { const d = new Date(dt); let c = 0; while(c < n){ d.setDate(d.getDate()+1); const w = d.getDay(); if(w!==0 && w!==6) c++; } return d; };
+  // Dias úteis: sem sábado, domingo, feriados nacionais e feriados de Belo Horizonte (Lei municipal 11.397/2022: Sexta-feira da Paixão, Corpus Christi, 15/08, 08/12 e Consciência Negra).
+  const FERIADOS_FIXOS = ['01-01','04-21','05-01','08-15','09-07','10-12','11-02','11-15','11-20','12-08','12-25'];
+  const pascoa = a => { const b=a%19,c=Math.floor(a/100),d=a%100,e=Math.floor(c/4),f=c%4,g=Math.floor((c+8)/25),h=Math.floor((c-g+1)/3),i=(19*b+c-e-h+15)%30,k=Math.floor(d/4),l=d%4,m=(32+2*f+2*k-i-l)%7,n=Math.floor((b+11*i+22*m)/451),t=i+m-7*n+114; return new Date(a, Math.floor(t/31)-1, (t%31)+1); };
+  const ehFeriado = d => { const md = String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); if(FERIADOS_FIXOS.includes(md)) return true; const dp = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - pascoa(d.getFullYear())) / 864e5); return dp === -2 || dp === 60; };
+  const addDiasUteis = (dt, n) => { const d = new Date(dt); let c = 0; while(c < n){ d.setDate(d.getDate()+1); const w = d.getDay(); if(w!==0 && w!==6 && !ehFeriado(d)) c++; } return d; };
   const addDias = (dt, n) => { const d = new Date(dt); d.setDate(d.getDate()+n); return d; };
   const br = d => d.toLocaleDateString('pt-BR');
   const hoje = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
@@ -1329,7 +1333,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       } else {
         const fim = addDiasUteis(base, 60), abrir = addDias(fim, -30), pode = hoje() >= abrir;
         el.className = 'calc ' + (pode ? 'ok' : 'wait');
-        el.textContent = `60 dias úteis terminam por volta de ${br(fim)} (sem contar feriados). Abrir a ouvidoria a partir de ${br(abrir)}` + (pode ? ' (já pode abrir).' : '.');
+        el.textContent = `60 dias úteis terminam por volta de ${br(fim)} (sem fins de semana, feriados nacionais e feriados de BH). Abrir a ouvidoria a partir de ${br(abrir)}` + (pode ? ' (já pode abrir).' : '.');
       }
     });
   }
