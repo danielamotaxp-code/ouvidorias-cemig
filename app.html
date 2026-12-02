@@ -455,12 +455,6 @@
   </div>
   <div id="solG" class="gstatus"></div>
   <div id="solFaltam"></div>
-  <h3 class="ret-h3">Importar da Auditoria XML (Faturas e Contratos)</h3>
-  <div class="sol-ajuda">
-    Envie a planilha gerada na <b>Auditoria XML</b> (Faturas Pendentes ou Contratos sem Faturas). A plataforma pega <b>só as ouvidorias que já podem ser abertas</b> (coluna A: 6, 7 e 8 "já pode abrir", e 9) e cria as solicitações aqui. As que já foram solicitadas ou já foram abertas no mesmo mês de referência ficam de fora.
-    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="solAxArq" accept=".xlsx,.xls"><button class="btn" id="solAxBaixar" type="button">⬇ Baixar a planilha das solicitações da Auditoria XML</button></div>
-    <div id="solAxPrev"></div>
-  </div>
   <h3 class="ret-h3">Solicitar ouvidoria</h3>
   <div class="sol-ajuda">
     <b>Como solicitar</b>
@@ -492,9 +486,28 @@
     <button class="chip on" data-sf="abrir">A abrir</button>
     <button class="chip" data-sf="aberta">Já abertas</button>
     <button class="chip" data-sf="">Todas</button>
-    <button class="chip" data-sf="ax">Da Auditoria XML</button>
   </div>
   <div id="solLista"></div>
+
+  <h3 class="ret-h3" id="solAxTit">Solicitações da Auditoria XML (Faturas e Contratos)</h3>
+  <div class="sol-ajuda">
+    Envie a planilha gerada na <b>Auditoria XML</b> (Faturas Pendentes ou Contratos sem Faturas). A plataforma pega <b>só as ouvidorias que já podem ser abertas</b> (coluna A: 6, 7 e 8 "já pode abrir", e 9) e cria as solicitações <b>aqui, separadas</b> dos pedidos feitos à mão (não entram no contador nem na planilha Ouvidorias Solicitadas). As que já foram solicitadas ou já foram abertas no mesmo mês de referência ficam de fora.
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="solAxArq" accept=".xlsx,.xls"></div>
+    <div id="solAxPrev"></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+    <a class="btn" id="solAxPlan" target="_blank" rel="noopener" hidden>Abrir planilha do Google</a>
+    <button class="btn" id="solAxCriar" type="button" hidden>Criar a planilha no Google</button>
+    <button class="btn" id="solAxSinc" type="button" hidden>Atualizar planilha</button>
+    <button class="btn" id="solAxBaixar" type="button">⬇ Baixar em Excel</button>
+    <span id="solAxGMsg" class="ret-msg"></span>
+  </div>
+  <div class="chips" id="solAxFiltro">
+    <button class="chip on" data-saf="abrir">A abrir</button>
+    <button class="chip" data-saf="aberta">Já abertas</button>
+    <button class="chip" data-saf="">Todas</button>
+  </div>
+  <div id="solAxLista"></div>
 </div>
 
 <!-- =============== ABA RETORNO DAS OUVIDORIAS =============== -->
@@ -2960,9 +2973,11 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   const SOL_CAMPOS = [['nome', 'Nome do cliente'], ['instalacao', 'Instalação do cliente'], ['uc', 'UC do cliente'], ['doc', 'CPF/CNPJ do cliente'],
     ['usinaNome', 'Nome da usina'], ['usinaInst', 'Instalação da usina'], ['usinaUc', 'UC da usina'], ['outros', 'Outros dados desta reclamação'], ['obs', 'Observação']];
   let solFila = [], solicitacoes = [], solFiltro = 'abrir';
-  async function lerSolicitacoes(){ try{ solicitacoes = ((await lerArqJson(ARQ_SOL)).dados.solicitacoes) || []; }catch(e){} try{ avisarSolicitadas(); }catch(e){} }
+  let solDados = null;
+  async function lerSolicitacoes(){ try{ solDados = (await lerArqJson(ARQ_SOL)).dados || {}; solicitacoes = solDados.solicitacoes || []; }catch(e){} try{ avisarSolicitadas(); }catch(e){} }
   // pedidos que ainda não têm ouvidoria (do mesmo mês de referência): contador na aba, faixa e aviso quando chega um novo
-  function faltamAbrir(){ return solicitacoes.filter(s => !ouvidoriaDa(s)); }
+  const ehAx = s => s.origem === 'auditoria-xml';
+  function faltamAbrir(){ return solicitacoes.filter(s => !ehAx(s) && !ouvidoriaDa(s)); }
   function descreverPedido(s){ const d = s.dados || {}; return `Reclamação ${s.tipo} – ${d.nome || d.usinaNome || d.instalacao || d.usinaInst || 'cliente'}${s.mesRef ? ' (' + nomeMesRef(s.mesRef) + ')' : ''}`; }
   function avisarSolicitadas(){
     if(!token) return;
@@ -3115,20 +3130,27 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     const g = G(), on = !!(g && g.conectado && g.conectado());
     $('solG').innerHTML = on ? '<span class="gdot"></span><span>Google conectado: a planilha Ouvidorias Solicitadas é atualizada ao cadastrar.</span>'
       : '<span>Para mandar para a planilha Ouvidorias Solicitadas, clique em <b>Conectar Google</b> no topo da página. As solicitações ficam salvas mesmo assim.</span>';
-    const itens = solicitacoes.map(s => ({s, r: ouvidoriaDa(s)})).filter(({s, r}) => solFiltro === '' || (solFiltro === 'ax' ? s.origem === 'auditoria-xml' : solFiltro === 'aberta' ? r : !r))
+    const itens = solicitacoes.filter(s => !ehAx(s)).map(s => ({s, r: ouvidoriaDa(s)})).filter(({r}) => solFiltro === '' || (solFiltro === 'aberta' ? r : !r))
       .sort((a, b) => String(b.s.criadoEm).localeCompare(String(a.s.criadoEm)));
-    $('solLista').innerHTML = itens.length ? `<table class="ret-tab"><thead><tr><th>Data</th><th>Reclamação</th><th>Cliente / usina</th><th>Motivo</th><th>Pedido por</th><th>Situação</th><th></th></tr></thead><tbody>${itens.map(({s, r}) => `<tr>
+    $('solLista').innerHTML = tabelaSol(itens, solFiltro);
+    ligarTabelaSol($('solLista'));
+    try{ renderSolAx(); }catch(e){}
+  }
+  function tabelaSol(itens, filtro){
+    return itens.length ? `<table class="ret-tab"><thead><tr><th>Data</th><th>Reclamação</th><th>Cliente / usina</th><th>Motivo</th><th>Pedido por</th><th>Situação</th><th></th></tr></thead><tbody>${itens.map(({s, r}) => `<tr>
       <td>${esc(fmtData(String(s.criadoEm).slice(0, 10)))}</td><td>Reclamação ${esc(s.tipo)}</td>
       <td>${esc(s.dados.nome || s.dados.usinaNome || '')}<br><small>${s.dados.instalacao ? 'Inst. ' + esc(s.dados.instalacao) : ''}${s.dados.uc ? ' · UC ' + esc(s.dados.uc) : ''}${s.dados.usinaInst ? ' · Usina ' + esc(s.dados.usinaInst) : ''}</small></td>
       <td>${esc(s.motivo || '')}${(s.leituraDuvida || []).length ? `<br><span class="ret-pill responder" title="A leitura do print deu dúvida">⚠ Conferir no print: ${esc(s.leituraDuvida.join(', '))}</span>` : ''}</td><td>${esc(s.por || '')}</td>
       <td>${r ? `<span class="ret-pill encerrado">Aberta${r.protocolo ? ' · ' + esc(r.protocolo) : ''}</span>` : '<span class="ret-pill responder">A abrir</span>'}</td>
       <td style="white-space:nowrap">${r ? `<button class="lnk" type="button" data-sdados="${esc(r.id)}">Ver ouvidoria</button>` : `<button class="btn primary" type="button" data-sabrir="${esc(s.id)}">Abrir ouvidoria</button>`} ${s.print ? `<button class="lnk" type="button" data-sprint="${esc(s.print)}">Print do cliente</button>` : ''}${s.printUsina ? ` <button class="lnk" type="button" data-sprint="${esc(s.printUsina)}">Print da usina</button>` : ''}${(s.retorno || []).map(a => ` <button class="lnk" type="button" data-sprint="${esc(a.caminho)}">Retorno da Cemig</button>`).join('')}</td></tr>`).join('')}</tbody></table>`
-      : `<p class="count-note">${solFiltro === 'abrir' ? 'Nenhuma ouvidoria esperando para ser aberta.' : 'Nenhuma solicitação aqui.'}</p>`;
-    $('solLista').querySelectorAll('[data-sdados]').forEach(b => b.onclick = () => abrirDados(b.dataset.sdados));
-    $('solLista').querySelectorAll('[data-sprint]').forEach(b => b.onclick = () => baixarArquivo({caminho: b.dataset.sprint, nome: b.dataset.sprint.split('/').pop()}, true));
-    $('solLista').querySelectorAll('[data-sabrir]').forEach(b => b.onclick = () => {
+      : `<p class="count-note">${filtro === 'abrir' ? 'Nenhuma ouvidoria esperando para ser aberta.' : 'Nenhuma solicitação aqui.'}</p>`;
+  }
+  function ligarTabelaSol(box){
+    box.querySelectorAll('[data-sdados]').forEach(b => b.onclick = () => abrirDados(b.dataset.sdados));
+    box.querySelectorAll('[data-sprint]').forEach(b => b.onclick = () => baixarArquivo({caminho: b.dataset.sprint, nome: b.dataset.sprint.split('/').pop()}, true));
+    box.querySelectorAll('[data-sabrir]').forEach(b => b.onclick = () => {
       const s = solicitacoes.find(z => z.id === b.dataset.sabrir); if(!s) return;
-      try{ localStorage.setItem('ouv_prefill', JSON.stringify({reclamacao: s.tipo, mesRef: s.mesRef || '', valores: SOL.valoresGerar(s), lista: 'solicitação de ' + (s.por || ''), em: Date.now()})); }catch(e){}
+      try{ localStorage.setItem('ouv_prefill', JSON.stringify({reclamacao: s.tipo, mesRef: s.mesRef || '', valores: SOL.valoresGerar(s), lista: ehAx(s) ? 'Auditoria XML (' + (s.deOnde || '') + ')' : 'solicitação de ' + (s.por || ''), em: Date.now()})); }catch(e){}
       aplicarPrefill();
       if((s.retorno || []).length) levarRetorno(s.retorno);
     });
@@ -3156,7 +3178,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       // linha livre: a primeira sem tipo de reclamação (as linhas já vêm formatadas)
       let prox = 1; const livre = () => { while(m[prox] && (m[prox][2] || m[prox][20])) prox++; return prox++; };
       const ped = [], txt = v => ({userEnteredValue: {stringValue: String(v == null ? '' : v)}});
-      solicitacoes.slice().sort((a, b) => String(a.criadoEm).localeCompare(String(b.criadoEm))).forEach(s => {
+      solicitacoes.filter(s => !ehAx(s)).sort((a, b) => String(a.criadoEm).localeCompare(String(b.criadoEm))).forEach(s => {
         if(linhaDe[s.id] != null) return;
         const lin = livre(), d = s.dados || {};
         ped.push({updateCells: {range: {sheetId: sid, startRowIndex: lin, endRowIndex: lin + 1, startColumnIndex: 0, endColumnIndex: 3}, rows: [{values: [txt(fmtData(String(s.criadoEm).slice(0, 10))), txt(s.por), txt(SOL.TIPOS[s.tipo] || 'Reclamação ' + s.tipo)]}], fields: 'userEnteredValue'}});
@@ -3256,23 +3278,76 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       }, `Ouvidorias da Auditoria XML: ${lote.length} solicitações (${x.deOnde} ${nomeMesRef(x.mesRef)}) – ${por}`);
       solicitacoes = dd.solicitacoes; axFila = null; $('solAxArq').value = '';
       desenharAx(); toast(`${lote.length} solicitações criadas ✓`);
-      solFiltro = 'ax'; $('solFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.sf === 'ax'));
-      renderSolicitadas(); avisarSolicitadas();
-      await sincronizarSolicitadas(false);
+      solAxFiltro = 'abrir'; $('solAxFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.saf === 'abrir'));
+      renderSolicitadas();
+      try{ $('solAxTit').scrollIntoView({behavior: 'smooth', block: 'start'}); }catch(e){}
+      await sincronizarAx(false);
     }catch(e){ $('solAxMsg').textContent = 'Não consegui salvar: ' + (e.message || e.status || e); if($('solAxEnviar')) $('solAxEnviar').disabled = false; }
   }
   // planilha própria das solicitações que vieram da Auditoria XML, com a situação (a abrir / aberta)
   async function baixarPlanilhaAx(){
     try{
       await carregarXLSX();
-      const itens = solicitacoes.filter(s => s.origem === 'auditoria-xml').sort((a, b) => (a.mesRef || '').localeCompare(b.mesRef || '') || a.tipo - b.tipo);
-      if(!itens.length) return toast('Ainda não há solicitações vindas da Auditoria XML.');
-      const linhas = [['Mês de referência', 'Origem', 'Reclamação', 'Cliente', 'Instalação', 'UC', 'CPF/CNPJ', 'Gerador', 'Motivo (Legenda 3)', 'Detalhes', 'Situação', 'Protocolo', 'Aberta em', 'Solicitada em', 'Por', 'Arquivo da auditoria']]
-        .concat(itens.map(s => { const r = ouvidoriaDa(s), d = s.dados || {}; return [nomeMesRef(s.mesRef), s.deOnde || '', 'Reclamação ' + s.tipo, d.nome, d.instalacao, d.uc, d.doc, d.usinaNome, s.motivo, d.obs, r ? 'Aberta' : 'A abrir', r ? (r.protocolo || '') : '', r ? fmtData(String(r.dataAbertura || r.criadoEm || '').slice(0, 10)) : '', fmtData(String(s.criadoEm).slice(0, 10)), s.por, s.arquivoOrigem || '']; }));
-      const ws = XLSX.utils.aoa_to_sheet(linhas); ws['!cols'] = [12, 18, 14, 34, 13, 15, 16, 32, 40, 60, 10, 14, 11, 12, 12, 40].map(w => ({wch: w})); ws['!autofilter'] = {ref: ws['!ref']};
+      if(!solicitacoes.some(ehAx)) return toast('Ainda não há solicitações vindas da Auditoria XML.');
+      const linhas = linhasAx();
+      const ws = XLSX.utils.aoa_to_sheet(linhas); ws['!cols'] = [12, 18, 14, 34, 13, 15, 16, 32, 40, 60, 10, 14, 11, 12, 12, 40, 10].map(w => ({wch: w})); ws['!autofilter'] = {ref: ws['!ref']};
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Auditoria XML');
       XLSX.writeFile(wb, `Ouvidorias da Auditoria XML - ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`);
     }catch(e){ toast('Não consegui gerar a planilha: ' + (e.message || e)); }
+  }
+  let solAxFiltro = 'abrir', planAx = '';
+  // a ouvidoria que atendeu (mesma reclamação, instalação e mês de referência; vale o mês por extenso dos registros antigos)
+  function ouvidoriaDaAx(s){
+    const inst = String(s.dados.instalacao || '').replace(/\D/g, '');
+    return registros.filter(r => +r.reclamacao === +s.tipo && String(r.instalacao || '').replace(/\D/g, '') === inst && mesDoRegAx(r) === s.mesRef)
+      .sort((a, b) => String(b.dataAbertura || b.criadoEm || '').localeCompare(String(a.dataAbertura || a.criadoEm || '')))[0] || null;
+  }
+  function renderSolAx(){
+    if(!$('solAxLista')) return;
+    const todos = solicitacoes.filter(ehAx).map(s => ({s, r: ouvidoriaDaAx(s)})), falta = todos.filter(x => !x.r).length;
+    $('solAxTit').innerHTML = 'Solicitações da Auditoria XML (Faturas e Contratos)' + (falta ? ` <span style="background:#d9822b;color:#fff;border-radius:10px;padding:0 7px;font-size:.8em;margin-left:4px">${falta} a abrir</span>` : '');
+    const itens = todos.filter(({r}) => solAxFiltro === '' || (solAxFiltro === 'aberta' ? r : !r))
+      .sort((a, b) => (a.s.mesRef || '').localeCompare(b.s.mesRef || '') || a.s.tipo - b.s.tipo || String(a.s.dados.nome || '').localeCompare(String(b.s.dados.nome || '')));
+    $('solAxLista').innerHTML = tabelaSol(itens, solAxFiltro);
+    ligarTabelaSol($('solAxLista'));
+    planAx = (solDados && solDados.planilhaAuditoriaXml) || planAx;
+    const g = G(), on = !!(g && g.conectado && g.conectado());
+    $('solAxPlan').hidden = !planAx; if(planAx) $('solAxPlan').href = planAx;
+    $('solAxCriar').hidden = !!planAx || !on; $('solAxSinc').hidden = !planAx || !on;
+    $('solAxGMsg').textContent = on ? '' : (planAx ? 'Conecte o Google (no topo) para atualizar a planilha delas.' : 'Conecte o Google (no topo) para criar a planilha do Google delas.');
+  }
+  // linhas da planilha delas (a mesma para o Excel e para o Google)
+  function linhasAx(){
+    const itens = solicitacoes.filter(ehAx).sort((a, b) => (a.mesRef || '').localeCompare(b.mesRef || '') || a.tipo - b.tipo || String(a.dados.nome || '').localeCompare(String(b.dados.nome || '')));
+    return [['Mês de referência', 'Origem', 'Reclamação', 'Cliente', 'Instalação', 'UC', 'CPF/CNPJ', 'Gerador', 'Motivo (Legenda 3)', 'Detalhes', 'Situação', 'Protocolo', 'Aberta em', 'Solicitada em', 'Por', 'Arquivo da auditoria', 'ID']]
+      .concat(itens.map(s => { const r = ouvidoriaDaAx(s), d = s.dados || {}; return [nomeMesRef(s.mesRef), s.deOnde || '', 'Reclamação ' + s.tipo, d.nome || '', d.instalacao || '', d.uc || '', d.doc || '', d.usinaNome || '', s.motivo || '', d.obs || '', r ? 'Aberta' : 'A abrir', r ? String(r.protocolo || '') : '', r ? fmtData(String(r.dataAbertura || r.criadoEm || '').slice(0, 10)) : '', fmtData(String(s.criadoEm).slice(0, 10)), s.por || '', s.arquivoOrigem || '', s.id]; }));
+  }
+  async function criarPlanilhaAx(){
+    const g = G(); if(!g || !g.conectado || !g.conectado()) return toast('Clique em Conectar Google no topo da página primeiro.');
+    $('solAxCriar').disabled = true; $('solAxGMsg').textContent = 'Criando a planilha no Google…';
+    try{
+      const r = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {method: 'POST', headers: {Authorization: 'Bearer ' + g.token(), 'Content-Type': 'application/json'},
+        body: JSON.stringify({properties: {title: 'Ouvidorias da Auditoria XML (Faturas e Contratos)'}, sheets: [{properties: {title: 'Solicitações', gridProperties: {frozenRowCount: 1}}}]})});
+      if(!r.ok) throw new Error('Google: ' + r.status);
+      const j = await r.json(), link = j.spreadsheetUrl || `https://docs.google.com/spreadsheets/d/${j.spreadsheetId}/edit`;
+      await alterarArqJson(ARQ_SOL, o => Object.assign({}, o, {planilhaAuditoriaXml: link}), `Planilha do Google das solicitações da Auditoria XML (${quem()})`);
+      planAx = link; solDados = Object.assign({}, solDados || {}, {planilhaAuditoriaXml: link});
+      await sincronizarAx(true);
+    }catch(e){ $('solAxGMsg').textContent = 'Não consegui criar: ' + (e.message || e); }
+    $('solAxCriar').disabled = false; renderSolAx();
+  }
+  async function sincronizarAx(manual){
+    const g = G(); if(!planAx || !g || !g.conectado || !g.conectado()){ if(manual) toast('Conecte o Google e crie a planilha primeiro.'); return; }
+    try{
+      const id = g.idDoLink(planAx), meta = await g.planilha(id), folha = meta.sheets[0], nome = `'${folha.properties.title.replace(/'/g, "''")}'`, sid = folha.properties.sheetId;
+      const v = linhasAx();
+      await g.gravar(id, nome + '!A1', v.map(l => l.map(x => String(x == null ? '' : x))));
+      await g.lote(id, [
+        {repeatCell: {range: {sheetId: sid, startRowIndex: 0, endRowIndex: 1}, cell: {userEnteredFormat: {textFormat: {bold: true}, backgroundColor: {red: 0.27, green: 0.27, blue: 0.27}, textFormat: {bold: true, foregroundColor: {red: 1, green: 1, blue: 1}}}}, fields: 'userEnteredFormat(textFormat,backgroundColor)'}},
+        {setBasicFilter: {filter: {range: {sheetId: sid, startRowIndex: 0, endRowIndex: v.length, startColumnIndex: 0, endColumnIndex: v[0].length}}}}
+      ]).catch(() => {});
+      if(manual) toast('Planilha da Auditoria XML atualizada ✓');
+    }catch(e){ if(manual) toast('Planilha da Auditoria XML: ' + (e.message || e)); }
   }
   (function ligarAx(){
     if(!$('solAxArq')) return;
@@ -3282,6 +3357,9 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       try{ axFila = await lerAuditoriaXml(f); desenharAx(); }catch(e){ axFila = null; $('solAxPrev').innerHTML = `<p class="regwarn">${esc(e.message || e)}</p>`; }
     };
     $('solAxBaixar').onclick = baixarPlanilhaAx;
+    $('solAxCriar').onclick = criarPlanilhaAx;
+    $('solAxSinc').onclick = () => sincronizarAx(true);
+    $('solAxFiltro').querySelectorAll('[data-saf]').forEach(b => b.onclick = () => { solAxFiltro = b.dataset.saf; $('solAxFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); renderSolAx(); });
   })();
 
   (function ligarSolicitadas(){
