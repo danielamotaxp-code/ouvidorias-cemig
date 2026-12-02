@@ -1052,7 +1052,10 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       explicacao: String(d.explicacao||'').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(htmlTexto),
       campos: (u ? [F_NOME_USINA, F_END_USINA, F_INST_USINA, F_UC_USINA] : [F_NOME_CLI, F_END_CLI, F_INST_CLI, F_UC_CLI])
         .concat([{k:'protocolo', label: d.protocoloNome || 'Protocolo de 1º nível', ph:'Nº do protocolo'}],
-          extras.map(c => ({k:c.k, label:c.label, tipo:c.tipo, opt:c.opt, ph:''})), u ? [] : [F_PF]),
+          extras.map(c => ({k:c.k, label:c.label, tipo:c.tipo, opt:c.opt, ph:''})),
+          // 9 (injeção parcial): mesmo prazo da 8, calculado pela data de assinatura (igual à Auditoria XML)
+          (+d.num === 9 && !extras.some(c => c.calc)) ? [{k:'dataAss', label:'Data de assinatura do contrato', opt:true, tipo:'date', calc:'60uteis-injecao'}] : [],
+          u ? [] : [F_PF]),
       reg: u ? regUsina : regCli,
       protocolo1: v => M(v.protocolo, (d.protocoloNome || 'protocolo').toLowerCase()),
       anexos: v => anexos.filter(a => !/^pj\s*:/i.test(a) || v.pessoa === 'PJ').map(a => a.replace(/^pj\s*:\s*/i,'')),
@@ -1330,6 +1333,10 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
         const lim = addDias(base, 30), pode = hoje() > lim;
         el.className = 'calc ' + (pode ? 'ok' : 'wait');
         el.textContent = pode ? `Prazo de 30 dias venceu em ${br(lim)}: já pode abrir a ouvidoria.` : `Prazo de 30 dias vence em ${br(lim)}. Aguarde até depois dessa data.`;
+      } else if(c.calc === '60uteis-injecao'){
+        const fim = addDiasUteis(base, 60), limite = new Date(fim.getFullYear(), fim.getMonth() + 2, 0), abrir = addDias(limite, 1), pode = hoje() >= abrir;
+        el.className = 'calc ' + (pode ? 'ok' : 'wait');
+        el.textContent = `60 dias úteis terminam em ${br(fim)} (sem fins de semana, feriados nacionais e feriados de BH). A CEMIG tem até ${br(limite)} para a injeção vir completa (fim do mês seguinte). Abrir a ouvidoria a partir de ${br(abrir)}` + (pode ? ' (já pode abrir).' : '. Antes disso, aguarde: a injeção ainda pode ser regularizada.');
       } else {
         const fim = addDiasUteis(base, 60), abrir = addDias(fim, -30), pode = hoje() >= abrir;
         el.className = 'calc ' + (pode ? 'ok' : 'wait');
