@@ -235,6 +235,10 @@
   .novo-tipo:hover{border-color:var(--accent);background:var(--accent-soft)}
   .navitem .meu{font-size:11px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);border-radius:5px;padding:1px 6px;margin-left:4px}
   .tut-acoes{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .protbox{border:1px solid var(--accent-soft);background:#fbfdfb;border-radius:10px;padding:12px 14px;margin:12px 0 4px;font-size:14px}
+  .protbox ol{margin:6px 0 8px;padding-left:20px}
+  .protbox li{margin:4px 0;line-height:1.45}
+  .protplan{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
   .marcadores{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .marcadores button{border:1px solid #d4dad5;background:#f7f8f6;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer}
   .marcadores button:hover{border-color:var(--accent);color:var(--accent-ink)}
@@ -935,13 +939,13 @@ Diante disso, solicito esclarecimentos sobre o motivo do atraso e peço que a fa
       ],
       quando:'<b>30 dias antes</b> do fim do prazo de 60 dias úteis, se o cadastro ainda não foi confirmado.',
       campos:[F_NOME_CLI, F_END_CLI, F_INST_CLI, F_UC_CLI,
-        {k:'protocolo', label:'Protocolo por anexo Cemig da usina do cliente', ph:'Usado no campo de 1º nível', help:'“Protocolo por anexo Cemig” da usina à qual o cliente foi conectado.'},
-        {k:'protocolos', label:'Protocolos de cadastro citados no relato', ph:'Ex.: 123456, 234567, 345678', help:'Separe por vírgula.'},
+        {k:'protocolo', label:'Protocolo da última usina (1º nível)', ph:'Usado no campo de 1º nível', help:'Protocolo da última usina em que o cliente está (Ver mais → Linha do Tempo).'},
+        {k:'protocolos', label:'Protocolos de todas as usinas por onde passou (vão no relato)', ph:'Ex.: 123456, 234567, 345678', help:'Inclua a usina atual. Separe por vírgula. Os protocolos das unidades consumidoras não entram aqui.'},
         {k:'dataAss', label:'Data de assinatura do contrato', opt:true, tipo:'date', calc:'60uteis'},
         F_PF],
       reg:regCli,
       protocolo1:v=>M(v.protocolo,'protocolo por anexo'),
-      anexos:v=>['Contrato do cliente com a Watt Wise','Cartão CNPJ da Watt Wise','“Protocolo por anexo Cemig”','Documento de identificação do cliente', ...(ANEXOS_PJ(v)?['Cartão CNPJ do cliente']:[])],
+      anexos:v=>['Contrato do cliente com a Watt Wise','Cartão CNPJ da Watt Wise','“Protocolo por anexo Cemig”','Arquivo com todos os protocolos (usinas + unidades consumidoras da última usina)','Documento de identificação do cliente', ...(ANEXOS_PJ(v)?['Cartão CNPJ do cliente']:[])],
       relato:v=>`Solicito esclarecimentos sobre o andamento do cadastro da minha unidade consumidora nº ${ucRelato(v)} na usina de geração distribuída vinculada à empresa Watt Wise, CNPJ ${fixos.cnpjww}.
 
 Fui informado(a) de que minha unidade já foi incluída na usina e que foram registradas as solicitações de cadastro por meio dos protocolos nº ${M(listaE(v.protocolos),'protocolos de cadastro')}. Entretanto, até o momento, o processo de conexão não foi concluído e ainda não comecei a receber os créditos de energia.
@@ -963,12 +967,12 @@ Peço que sejam tomadas as providências necessárias para concluir o processo o
       ],
       quando:'Sempre que o prazo previsto para o início da injeção já passou e o cliente ainda não recebe os créditos.',
       campos:[F_NOME_CLI, F_END_CLI, F_INST_CLI, F_UC_CLI,
-        {k:'protocolo', label:'Protocolo por anexo Cemig da usina do cliente', ph:'Usado no campo de 1º nível', help:'“Protocolo por anexo Cemig” da usina à qual o cliente foi conectado.'},
-        {k:'protocolos', label:'Protocolos de cadastro citados no relato', ph:'Ex.: 123456, 234567, 345678', help:'Separe por vírgula.'},
+        {k:'protocolo', label:'Protocolo da última usina (1º nível)', ph:'Usado no campo de 1º nível', help:'Protocolo da última usina em que o cliente está (Ver mais → Linha do Tempo).'},
+        {k:'protocolos', label:'Protocolos de todas as usinas por onde passou (vão no relato)', ph:'Ex.: 123456, 234567, 345678', help:'Inclua a usina atual. Separe por vírgula. Os protocolos das unidades consumidoras não entram aqui.'},
         F_PF],
       reg:regCli,
       protocolo1:v=>M(v.protocolo,'protocolo por anexo'),
-      anexos:v=>['Contrato do cliente com a Watt Wise','Cartão CNPJ da Watt Wise','“Protocolo por anexo Cemig”','Documento de identificação do cliente', ...(ANEXOS_PJ(v)?['Cartão CNPJ do cliente']:[])],
+      anexos:v=>['Contrato do cliente com a Watt Wise','Cartão CNPJ da Watt Wise','“Protocolo por anexo Cemig”','Arquivo com todos os protocolos (usinas + unidades consumidoras da última usina)','Documento de identificação do cliente', ...(ANEXOS_PJ(v)?['Cartão CNPJ do cliente']:[])],
       relato:v=>`Solicito esclarecimentos sobre o atraso no início da injeção de créditos de energia na minha unidade consumidora nº ${ucRelato(v)}, cadastrada na usina de geração distribuída vinculada à empresa Watt Wise, CNPJ ${fixos.cnpjww}.
 
 Minha unidade já foi incluída na usina, conforme solicitações registradas nos protocolos nº ${M(listaE(v.protocolos),'protocolos de cadastro')}. Entretanto, mesmo após a conclusão do prazo previsto para o cadastro e o início da compensação de energia, ainda não estou recebendo os créditos contratados.
@@ -1165,6 +1169,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       <p style="margin-top:8px"><span class="label">Objetivo: </span>${t.objetivo}</p>
       <div class="when"><span>🗓</span><div><b>Quando abrir:</b> ${t.quando}</div></div>
       ${t.aviso ? `<div class="alert"><span>⚠️</span><div>${t.aviso}</div></div>` : ''}
+      ${[7,8,9].includes(+t.num) ? quadroProtocolos() : ''}
       <details class="more">
         <summary>Ver explicação completa</summary>
         ${t.explicacao.map(p=>`<p>${p.replace('{{loginCemig}}', esc(fixos.loginCemig || 'da Watt Wise'))}</p>`).join('')}
@@ -1172,6 +1177,55 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       </details>
       ${t.novo ? `<div class="tut-acoes"><button class="btn" type="button" id="btnEditarTipo">Editar este tipo</button><span class="help" style="align-self:center">Criado por ${esc(t.criadoPor||'equipe')}${t.atualizadoEm?' · alterado em '+esc(new Date(t.atualizadoEm).toLocaleDateString('pt-BR')):''}</span></div>` : ''}`;
     if(t.novo) $('btnEditarTipo').onclick = () => abrirTipo(t.id);
+    if([7,8,9].includes(+t.num)) ligarPlanUsinas();
+  }
+
+
+  // ---------- reclamações 7, 8 e 9: como pegar os protocolos + planilha dos geradores (usinas) ----------
+  const PLAN_USINAS = 'planilhas/Gerador Ouvidoria - Usinas.xlsx', PLAN_USINAS_META = 'planilhas/gerador-usinas.json';
+  function quadroProtocolos(){
+    return `<div class="protbox">
+      <b>Como pegar os protocolos</b>
+      <ol>
+        <li><b>No sistema</b>, abra o contrato do cliente em <b>“Ver mais”</b> e vá até a <b>Linha do Tempo</b> (clique em “Exibir histórico” se estiver oculta). Em <b>“Ver detalhes”</b> de cada evento aparecem as usinas por onde o cliente passou e em qual período.</li>
+        <li><b>Protocolo principal (1º nível):</b> o protocolo da <b>última usina</b> em que o cliente está. Coloque no campo “Protocolo da última usina”.</li>
+        <li><b>Protocolos do relato:</b> anote o protocolo de <b>cada usina</b> por onde ele passou, incluindo a atual. Coloque no campo “Protocolos de todas as usinas”, separados por vírgula. Eles entram no texto do relato.</li>
+        <li><b>Protocolos das unidades consumidoras da última usina:</b> abra a planilha <b>Gerador Ouvidoria – Usinas</b> (botão abaixo), aba <b>ODC por cor</b>, encontre a última usina do cliente e <b>filtre pela cor dela</b>. Para cada <b>unidade consumidora</b> dessa cor, pesquise no sistema e anote o protocolo. <b>Esses não entram no relato.</b></li>
+        <li><b>Arquivo para anexar:</b> monte um arquivo com <b>todos</b> os protocolos juntos: o da última usina, os de todas as usinas do histórico e os de todas as unidades consumidoras da última usina.</li>
+      </ol>
+      <div class="protplan"><button class="btn" type="button" id="btnPlanUsinas">⬇ Baixar a planilha Gerador Ouvidoria – Usinas</button>
+        <label class="btn" style="cursor:pointer">Enviar planilha nova<input type="file" id="inPlanUsinas" accept=".xlsx,.xls" hidden></label>
+        <span class="help" id="planUsinasInfo">Carregando…</span></div>
+    </div>`;
+  }
+  let planUsinasMeta = null;
+  async function lerPlanUsinasMeta(){
+    try{
+      const r = await ghFetch(`https://api.github.com/repos/${CFG.owner}/${CFG.repo}/contents/${encodeURIComponent('planilhas')}/${encodeURIComponent('gerador-usinas.json')}?ref=${CFG.branch}&t=${Date.now()}`, {headers: {Accept: 'application/vnd.github.raw'}});
+      planUsinasMeta = r.ok ? await r.json() : null;
+    }catch(e){ planUsinasMeta = null; }
+    return planUsinasMeta;
+  }
+  function infoPlanUsinas(){
+    const el = $('planUsinasInfo'); if(!el) return;
+    const m = planUsinasMeta;
+    el.textContent = m ? `Versão enviada por ${m.quem || 'equipe'} em ${new Date(m.em).toLocaleDateString('pt-BR')}${m.arquivo ? ' (' + m.arquivo + ')' : ''}.` : 'Nenhuma planilha enviada ainda.';
+    $('btnPlanUsinas').disabled = !m;
+  }
+  function ligarPlanUsinas(){
+    const b = $('btnPlanUsinas'), inp = $('inPlanUsinas'); if(!b) return;
+    if(planUsinasMeta) infoPlanUsinas(); else lerPlanUsinasMeta().then(infoPlanUsinas);
+    b.onclick = () => baixarArquivo({nome: 'Gerador Ouvidoria - Usinas.xlsx', caminho: PLAN_USINAS, tipo: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    inp.onchange = async () => {
+      const f = inp.files[0]; inp.value = ''; if(!f) return;
+      $('planUsinasInfo').textContent = 'Enviando…';
+      try{
+        await subirArquivo(PLAN_USINAS, f, `Planilha Gerador Ouvidoria – Usinas atualizada (${quem()})`);
+        const meta = {arquivo: f.name, quem: quem(), em: new Date().toISOString()};
+        await subirArquivo(PLAN_USINAS_META, new Blob([JSON.stringify(meta, null, 2)], {type: 'application/json'}), `Planilha Gerador Ouvidoria – Usinas: dados (${quem()})`);
+        planUsinasMeta = meta; infoPlanUsinas(); toast('Planilha dos geradores atualizada para toda a equipe.');
+      }catch(e){ $('planUsinasInfo').textContent = 'Não consegui enviar agora. Tente de novo.'; }
+    };
   }
 
   function renderForm(){
