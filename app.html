@@ -457,7 +457,7 @@
   <div id="solFaltam"></div>
   <h3 class="ret-h3">Importar da Auditoria XML (Faturas e Contratos)</h3>
   <div class="sol-ajuda">
-    Envie a planilha gerada na <b>Auditoria XML</b> (Faturas Pendentes ou Contratos sem Faturas). A plataforma pega <b>só as ouvidorias que já podem ser abertas</b> (coluna A: 7 e 8 "já pode abrir", 9 e 6) e cria as solicitações aqui. As que já foram solicitadas ou já foram abertas no mesmo mês de referência ficam de fora.
+    Envie a planilha gerada na <b>Auditoria XML</b> (Faturas Pendentes ou Contratos sem Faturas). A plataforma pega <b>só as ouvidorias que já podem ser abertas</b> (coluna A: 6, 7 e 8 "já pode abrir", e 9) e cria as solicitações aqui. As que já foram solicitadas ou já foram abertas no mesmo mês de referência ficam de fora.
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="solAxArq" accept=".xlsx,.xls"><button class="btn" id="solAxBaixar" type="button">⬇ Baixar a planilha das solicitações da Auditoria XML</button></div>
     <div id="solAxPrev"></div>
   </div>
@@ -3217,7 +3217,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       leg.split(' + ').forEach(seg => {
         const k = /^(\d)\s*[–-]/.exec(seg.trim()); if(!k) return;
         const n = +k[1]; if(![6, 7, 8, 9].includes(n)) return;
-        if((n === 7 || n === 8) && !/ja pode abrir/.test(normAx(seg))) return;
+        if((n === 6 || n === 7 || n === 8) && !/ja pode abrir/.test(normAx(seg))) return;
         const inst = String(l[ci.inst] || '').replace(/\D/g, ''); if(!inst) return;
         const ger = String(ci.ger >= 0 ? l[ci.ger] : '').split('\n')[0].trim();
         const item = {tipo: n, mesRef, motivo: seg.trim(), origem: 'auditoria-xml', arquivoOrigem: file.name, deOnde,
