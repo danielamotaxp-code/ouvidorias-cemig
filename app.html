@@ -455,6 +455,12 @@
   </div>
   <div id="solG" class="gstatus"></div>
   <div id="solFaltam"></div>
+  <h3 class="ret-h3">Importar da Auditoria XML (Faturas e Contratos)</h3>
+  <div class="sol-ajuda">
+    Envie a planilha gerada na <b>Auditoria XML</b> (Faturas Pendentes ou Contratos sem Faturas). A plataforma pega <b>só as ouvidorias que já podem ser abertas</b> (coluna A: 7 e 8 "já pode abrir", 9 e 6) e cria as solicitações aqui. As que já foram solicitadas ou já foram abertas no mesmo mês de referência ficam de fora.
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="solAxArq" accept=".xlsx,.xls"><button class="btn" id="solAxBaixar" type="button">⬇ Baixar a planilha das solicitações da Auditoria XML</button></div>
+    <div id="solAxPrev"></div>
+  </div>
   <h3 class="ret-h3">Solicitar ouvidoria</h3>
   <div class="sol-ajuda">
     <b>Como solicitar</b>
@@ -486,6 +492,7 @@
     <button class="chip on" data-sf="abrir">A abrir</button>
     <button class="chip" data-sf="aberta">Já abertas</button>
     <button class="chip" data-sf="">Todas</button>
+    <button class="chip" data-sf="ax">Da Auditoria XML</button>
   </div>
   <div id="solLista"></div>
 </div>
@@ -3108,7 +3115,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     const g = G(), on = !!(g && g.conectado && g.conectado());
     $('solG').innerHTML = on ? '<span class="gdot"></span><span>Google conectado: a planilha Ouvidorias Solicitadas é atualizada ao cadastrar.</span>'
       : '<span>Para mandar para a planilha Ouvidorias Solicitadas, clique em <b>Conectar Google</b> no topo da página. As solicitações ficam salvas mesmo assim.</span>';
-    const itens = solicitacoes.map(s => ({s, r: ouvidoriaDa(s)})).filter(({r}) => solFiltro === '' || (solFiltro === 'aberta' ? r : !r))
+    const itens = solicitacoes.map(s => ({s, r: ouvidoriaDa(s)})).filter(({s, r}) => solFiltro === '' || (solFiltro === 'ax' ? s.origem === 'auditoria-xml' : solFiltro === 'aberta' ? r : !r))
       .sort((a, b) => String(b.s.criadoEm).localeCompare(String(a.s.criadoEm)));
     $('solLista').innerHTML = itens.length ? `<table class="ret-tab"><thead><tr><th>Data</th><th>Reclamação</th><th>Cliente / usina</th><th>Motivo</th><th>Pedido por</th><th>Situação</th><th></th></tr></thead><tbody>${itens.map(({s, r}) => `<tr>
       <td>${esc(fmtData(String(s.criadoEm).slice(0, 10)))}</td><td>Reclamação ${esc(s.tipo)}</td>
@@ -3175,6 +3182,108 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       if(manual) toast('Planilha Ouvidorias Solicitadas atualizada ✓');
     }catch(e){ toast('Planilha de solicitadas: ' + (e.message || e)); }
   }
+  // ---------- Importar da Auditoria XML (Faturas e Contratos) ----------
+  let axFila = null;
+  async function carregarXLSX(){
+    if(window.XLSX) return;
+    await new Promise((ok, falha) => { const sc = document.createElement('script'); sc.src = '/faturas-contratos/assets/vendor/xlsx.bundle.js'; sc.onload = ok; sc.onerror = () => falha(new Error('não consegui carregar o leitor de Excel')); document.head.appendChild(sc); });
+  }
+  const normAx = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const MES_AX = {JAN:1, FEV:2, MAR:3, ABR:4, MAI:5, JUN:6, JUL:7, AGO:8, SET:9, OUT:10, NOV:11, DEZ:12};
+  // mês de referência de uma ouvidoria registrada: campo novo (AAAA-MM) ou o mês por extenso dos registros antigos
+  const MES_LONGO_AX = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function mesDoRegAx(r){
+    const m = mesRefDe(r); if(m) return m;
+    const i = MES_LONGO_AX.indexOf(normAx(r.mes)); if(i < 0) return '';
+    const ab = /^(\d{4})-(\d{2})/.exec(r.dataAbertura || r.criadoEm || ''); let ano = ab ? +ab[1] : new Date().getFullYear();
+    if(ab && i + 1 > +ab[2]) ano--;
+    return `${ano}-${String(i + 1).padStart(2, '0')}`;
+  }
+  async function lerAuditoriaXml(file){
+    await carregarXLSX();
+    const wb = XLSX.read(await file.arrayBuffer(), {type: 'array', cellDates: true});
+    const titulo = String(((wb.Sheets['Resumo XML'] || {})['A1'] || {}).v || '');
+    const mm = /\(([A-Z]{3})\/(\d{4})\)/.exec(titulo); if(!mm) throw new Error('Não achei o mês na aba Resumo XML. Essa planilha é da Auditoria XML?');
+    const mesRef = `${mm[2]}-${String(MES_AX[mm[1]]).padStart(2, '0')}`, deOnde = /contratos/i.test(titulo) ? 'Contratos sem Faturas' : 'Faturas Pendentes';
+    const aba = wb.SheetNames.find(n => /faturas (nao|não) geradas|faturas pendentes/i.test(n)); if(!aba) throw new Error('Não achei a aba de dados da auditoria.');
+    const m = XLSX.utils.sheet_to_json(wb.Sheets[aba], {header: 1, raw: false, defval: ''}), cab = (m[0] || []).map(normAx);
+    const c = re => cab.findIndex(h => re.test(h));
+    const ci = {leg: 0, inst: c(/^instalacao$|^numero instalacao|^n.? ?instala/), nome: c(/^titular|^cliente$|^nome do cliente|^nome$/), uc: c(/unidade consumidora|^uc$/), doc: c(/cpf|cnpj/),
+      ger: c(/^gerador onde foi encontrado/), usina: c(/^nome usina|^usina$/), porque: c(/^legenda 3 . por que/), abrir: c(/^legenda 3 . abrir/), assin: c(/data de assinatura/)};
+    if(!/^legenda 3/.test(cab[0] || '') || ci.inst < 0) throw new Error('Essa planilha não tem a coluna A "Legenda 3 – Ouvidoria indicada". Gere a auditoria de novo na plataforma.');
+    const novas = [], jaSol = [], jaAberta = [], cont = {};
+    m.slice(1).forEach(l => {
+      const leg = String(l[0] || ''); if(!leg) return;
+      leg.split(' + ').forEach(seg => {
+        const k = /^(\d)\s*[–-]/.exec(seg.trim()); if(!k) return;
+        const n = +k[1]; if(![6, 7, 8, 9].includes(n)) return;
+        if((n === 7 || n === 8) && !/ja pode abrir/.test(normAx(seg))) return;
+        const inst = String(l[ci.inst] || '').replace(/\D/g, ''); if(!inst) return;
+        const ger = String(ci.ger >= 0 ? l[ci.ger] : '').split('\n')[0].trim();
+        const item = {tipo: n, mesRef, motivo: seg.trim(), origem: 'auditoria-xml', arquivoOrigem: file.name, deOnde,
+          dados: {nome: String(ci.nome >= 0 ? l[ci.nome] : '').trim(), instalacao: inst, uc: String(ci.uc >= 0 ? l[ci.uc] : '').replace(/\D/g, ''), doc: String(ci.doc >= 0 ? l[ci.doc] : '').replace(/\D/g, ''),
+            usinaNome: ger || String(ci.usina >= 0 ? l[ci.usina] : '').trim(), usinaInst: (ger.match(/^\d{8,}/) || [''])[0], usinaUc: '', outros: '',
+            obs: ['Auditoria XML (' + deOnde + ' ' + nomeMesRef(mesRef) + ')', ci.porque >= 0 ? l[ci.porque] : '', ci.assin >= 0 && l[ci.assin] ? 'Assinatura: ' + l[ci.assin] : ''].filter(Boolean).join(' · ')}};
+        if(solicitacoes.some(s => +s.tipo === n && String(s.dados.instalacao || '') === inst && (s.mesRef || '') === mesRef)) return jaSol.push(item);
+        if(registros.some(r => +r.reclamacao === n && String(r.instalacao || '').replace(/\D/g, '') === inst && mesDoRegAx(r) === mesRef)) return jaAberta.push(item);
+        if(novas.some(x => x.tipo === n && x.dados.instalacao === inst)) return;
+        novas.push(item); cont[n] = (cont[n] || 0) + 1;
+      });
+    });
+    return {novas, jaSol, jaAberta, cont, mesRef, deOnde, arquivo: file.name};
+  }
+  function desenharAx(){
+    const box = $('solAxPrev'), x = axFila; if(!box) return;
+    if(!x){ box.innerHTML = ''; return; }
+    const tipos = Object.keys(x.cont).sort().map(k => `Reclamação ${k}: <b>${x.cont[k]}</b>`).join(' · ');
+    box.innerHTML = `<div class="ret-card" style="margin-top:8px"><p><b>${esc(x.arquivo)}</b> – ${esc(x.deOnde)}, ${esc(nomeMesRef(x.mesRef))}.<br>
+      Para abrir: <b>${x.novas.length}</b>${tipos ? ' (' + tipos + ')' : ''} · já solicitadas: ${x.jaSol.length} · já abertas: ${x.jaAberta.length}</p>
+      ${x.novas.length ? `<details><summary>Ver a lista</summary><table class="ret-tab"><thead><tr><th>Reclamação</th><th>Cliente</th><th>Instalação</th><th>Motivo</th></tr></thead><tbody>${x.novas.map(i => `<tr><td>${i.tipo}</td><td>${esc(i.dados.nome)}</td><td>${esc(i.dados.instalacao)}</td><td>${esc(i.motivo)}</td></tr>`).join('')}</tbody></table></details>
+      <div class="ret-acoes"><button class="btn primary" id="solAxEnviar" type="button">Criar ${x.novas.length} solicitaç${x.novas.length > 1 ? 'ões' : 'ão'}</button><button class="btn" id="solAxCancelar" type="button">Cancelar</button><span id="solAxMsg" class="ret-msg"></span></div>` : '<p class="count-note">Nenhuma ouvidoria nova para abrir nessa planilha.</p>'}</div>`;
+    if($('solAxCancelar')) $('solAxCancelar').onclick = () => { axFila = null; $('solAxArq').value = ''; desenharAx(); };
+    if($('solAxEnviar')) $('solAxEnviar').onclick = enviarAx;
+  }
+  async function enviarAx(){
+    const x = axFila; if(!x || !x.novas.length) return;
+    $('solAxEnviar').disabled = true; $('solAxMsg').textContent = 'Salvando…';
+    try{
+      const agora = new Date().toISOString(), por = quem();
+      const lote = x.novas.map(i => Object.assign({id: novoId(), criadoEm: agora, por, print: '', printUsina: '', retorno: [], leituraDuvida: []}, i));
+      const dd = await alterarArqJson(ARQ_SOL, o => {
+        const atuais = o.solicitacoes || [];
+        const fora = lote.filter(n => !atuais.some(s => +s.tipo === n.tipo && String(s.dados.instalacao || '') === n.dados.instalacao && (s.mesRef || '') === n.mesRef));
+        return Object.assign({}, o, {solicitacoes: atuais.concat(fora)});
+      }, `Ouvidorias da Auditoria XML: ${lote.length} solicitações (${x.deOnde} ${nomeMesRef(x.mesRef)}) – ${por}`);
+      solicitacoes = dd.solicitacoes; axFila = null; $('solAxArq').value = '';
+      desenharAx(); toast(`${lote.length} solicitações criadas ✓`);
+      solFiltro = 'ax'; $('solFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.sf === 'ax'));
+      renderSolicitadas(); avisarSolicitadas();
+      await sincronizarSolicitadas(false);
+    }catch(e){ $('solAxMsg').textContent = 'Não consegui salvar: ' + (e.message || e.status || e); if($('solAxEnviar')) $('solAxEnviar').disabled = false; }
+  }
+  // planilha própria das solicitações que vieram da Auditoria XML, com a situação (a abrir / aberta)
+  async function baixarPlanilhaAx(){
+    try{
+      await carregarXLSX();
+      const itens = solicitacoes.filter(s => s.origem === 'auditoria-xml').sort((a, b) => (a.mesRef || '').localeCompare(b.mesRef || '') || a.tipo - b.tipo);
+      if(!itens.length) return toast('Ainda não há solicitações vindas da Auditoria XML.');
+      const linhas = [['Mês de referência', 'Origem', 'Reclamação', 'Cliente', 'Instalação', 'UC', 'CPF/CNPJ', 'Gerador', 'Motivo (Legenda 3)', 'Detalhes', 'Situação', 'Protocolo', 'Aberta em', 'Solicitada em', 'Por', 'Arquivo da auditoria']]
+        .concat(itens.map(s => { const r = ouvidoriaDa(s), d = s.dados || {}; return [nomeMesRef(s.mesRef), s.deOnde || '', 'Reclamação ' + s.tipo, d.nome, d.instalacao, d.uc, d.doc, d.usinaNome, s.motivo, d.obs, r ? 'Aberta' : 'A abrir', r ? (r.protocolo || '') : '', r ? fmtData(String(r.dataAbertura || r.criadoEm || '').slice(0, 10)) : '', fmtData(String(s.criadoEm).slice(0, 10)), s.por, s.arquivoOrigem || '']; }));
+      const ws = XLSX.utils.aoa_to_sheet(linhas); ws['!cols'] = [12, 18, 14, 34, 13, 15, 16, 32, 40, 60, 10, 14, 11, 12, 12, 40].map(w => ({wch: w})); ws['!autofilter'] = {ref: ws['!ref']};
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Auditoria XML');
+      XLSX.writeFile(wb, `Ouvidorias da Auditoria XML - ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`);
+    }catch(e){ toast('Não consegui gerar a planilha: ' + (e.message || e)); }
+  }
+  (function ligarAx(){
+    if(!$('solAxArq')) return;
+    $('solAxArq').onchange = async () => {
+      const f = $('solAxArq').files[0]; if(!f) return;
+      $('solAxPrev').innerHTML = '<p class="count-note">Lendo a planilha…</p>';
+      try{ axFila = await lerAuditoriaXml(f); desenharAx(); }catch(e){ axFila = null; $('solAxPrev').innerHTML = `<p class="regwarn">${esc(e.message || e)}</p>`; }
+    };
+    $('solAxBaixar').onclick = baixarPlanilhaAx;
+  })();
+
   (function ligarSolicitadas(){
     if(!$('solForm')) return;
     desenharSolForm();
