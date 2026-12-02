@@ -47,3 +47,5 @@ html.escuro .evo-rot span { color: var(--soft); }
 html.escuro .ret-grid small.cf { color: #7fd09a; }
 html.escuro #s_ns { background: #222a33 !important; }
 html.escuro button.lnk:not(.gstatus button) { background: #2a3440; border: 1px solid #3a4654; color: var(--ink); border-radius: 6px; }
+/* quadro "Como pegar os protocolos" (reclamações 7, 8 e 9) */
+html.escuro .protbox { background: #222a33; color: var(--ink); border-color: var(--line); }
