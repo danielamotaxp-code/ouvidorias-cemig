@@ -1198,6 +1198,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       <div class="when"><span>🗓</span><div><b>Quando abrir:</b> ${t.quando}</div></div>
       ${t.aviso ? `<div class="alert"><span>⚠️</span><div>${t.aviso}</div></div>` : ''}
       ${[7,8,9].includes(+t.num) ? quadroProtocolos() : ''}
+      ${quadroAnexarSistema(t)}
       <details class="more">
         <summary>Ver explicação completa</summary>
         ${t.explicacao.map(p=>`<p>${p.replace('{{loginCemig}}', esc(fixos.loginCemig || 'da Watt Wise'))}</p>`).join('')}
@@ -1206,6 +1207,25 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       ${t.novo ? `<div class="tut-acoes"><button class="btn" type="button" id="btnEditarTipo">Editar este tipo</button><span class="help" style="align-self:center">Criado por ${esc(t.criadoPor||'equipe')}${t.atualizadoEm?' · alterado em '+esc(new Date(t.atualizadoEm).toLocaleDateString('pt-BR')):''}</span></div>` : ''}`;
     if(t.novo) $('btnEditarTipo').onclick = () => abrirTipo(t.id);
     if([7,8,9].includes(+t.num)) ligarPlanUsinas();
+    const cA = $('btnCopAssunto'); if(cA) cA.onclick = () => copiarTexto(assuntoSistema(t.num, ''), 'Assunto copiado: troque o [nº do protocolo] pelo protocolo gerado');
+  }
+  // ---------- depois de enviar: anexar a ouvidoria no sistema da empresa ----------
+  const assuntoSistema = (num, prot) => `Ouvidoria Cemig - Protocolo ${prot || '[nº do protocolo]'} (Rec: ${num})`;
+  function copiarTexto(t, msg){
+    const ok = () => toast(msg || 'Copiado');
+    try{ navigator.clipboard.writeText(t).then(ok, () => toast('Não consegui copiar: selecione e copie com Ctrl+C.')); }catch(e){ toast('Não consegui copiar: selecione e copie com Ctrl+C.'); }
+  }
+  function quadroAnexarSistema(t){
+    return `<div class="protbox">
+      <b>Depois de enviar: anexar a ouvidoria no sistema da empresa</b>
+      <ol>
+        <li>Quando o site da Cemig mostrar <b>“Reclamação enviada com sucesso, o número do seu protocolo é …”</b>, tire uma <b>captura de tela</b> dessa mensagem (no Windows: <b>Win + Shift + S</b>, ou a Ferramenta de Captura) e salve.</li>
+        <li>No <b>sistema da empresa</b>, abra o cliente e vá na parte de <b>anexar documento</b>.</li>
+        <li>No <b>Assunto</b>, escreva: <code>${esc(assuntoSistema(t.num, ''))}</code> <button class="copy" type="button" id="btnCopAssunto">Copiar</button><br><span class="help">Troque <b>[nº do protocolo]</b> pelo protocolo gerado no final. Ex.: <i>${esc(assuntoSistema(t.num, '1796297638'))}</i>. Depois de registrar aqui, o assunto já pronto (com o protocolo) aparece no cadastro da ouvidoria, no Registro.</span></li>
+        <li>A <b>Descrição</b> pode ficar em branco.</li>
+        <li>Clique em <b>Anexar arquivo</b>, escolha a <b>captura de tela</b> do protocolo e clique em <b>Salvar</b>.</li>
+      </ol>
+    </div>`;
   }
 
 
@@ -1974,7 +1994,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     destacar = ref && ref.id ? ref.id : null;
     grupoAtual = doc.grupo; filtroRet = ''; $('fBusca').value = ''; $('fMes').value = '';
     irPara('registro');
-    if(!avisarFalhas(ref.id, falhouAnx)) toast(doc.tentativas && doc.tentativas.length ? 'Ouvidoria enviada ✓ Saiu de Não enviadas' : 'Ouvidoria registrada ✓');
+    if(!avisarFalhas(ref.id, falhouAnx)) toast((doc.tentativas && doc.tentativas.length ? 'Ouvidoria enviada ✓ Saiu de Não enviadas' : 'Ouvidoria registrada ✓') + ' Agora anexe no sistema da empresa: o assunto pronto está no cadastro dela.');
     agendarGoogle(); desenharResultado();
     atualizarListaFaturas(Object.assign({id: ref.id}, doc));
     try{ avisarSolicitadas(); }catch(e){}
@@ -2141,6 +2161,11 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
        <h4>Anexos</h4><ul class="dados-hist">${(e.anexos||[]).map(a => `<li>${esc(a)}</li>`).join('') || '<li>—</li>'}</ul>`
       + (hist ? `<h4>Tentativas com problema no site</h4><ul class="dados-hist">${hist}</ul>` : '');
     $('dCorpo').insertAdjacentHTML('beforeend', (r.retornos || []).length ? `<h4>Retornos da Cemig</h4><ul class="dados-hist">${r.retornos.map(t => `<li><b>${esc(fmtData(t.dataISO))} · ${esc(RT.TIPOS[t.tipo] || t.tipo)}</b> — ${esc(RT.SITUACOES[t.situacao] || t.situacao || '')}<br>${esc(t.resumo || '')}${prazoRet(t) ? `<br><b>Prazo da Cemig:</b> ${esc(fmtData(prazoRet(t)))}` : ''}${t.acao || t.pedido ? `<br><b>O que vamos fazer:</b> ${esc(t.acao || t.pedido)}` : ''}${t.nossaResposta ? `<br><b>O que foi feito${t.respostaData ? ' (' + esc(fmtData(t.respostaData)) + ')' : ''}:</b> ${esc(t.nossaResposta)}` : ''}${t.arquivo ? ` <button class="copy" type="button" data-retpdf="${esc(t.arquivo)}">Ver PDF</button>` : ''}</li>`).join('')}</ul>` : '');
+    if(!pend && r.protocolo){
+      const assunto = assuntoSistema(r.reclamacao, r.protocolo);
+      $('dCorpo').insertAdjacentHTML('afterbegin', `<div class="protbox" style="margin-top:0"><b>Para anexar no sistema da empresa</b><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">Assunto: <code id="dAssunto">${esc(assunto)}</code><button class="copy" type="button" id="dCopAssunto">Copiar</button></div><div class="help" style="margin-top:4px">Anexe a captura de tela da mensagem “Reclamação enviada com sucesso” e clique em Salvar.</div></div>`);
+      $('dCopAssunto').onclick = () => copiarTexto(assunto, 'Assunto copiado ✓');
+    }
     $('dCorpo').querySelectorAll('[data-retpdf]').forEach(b => b.onclick = () => baixarArquivo({caminho: b.dataset.retpdf, nome: b.dataset.retpdf.split('/').pop()}, true));
     // editar os dados guardados (ex.: corrigir o relato de uma ouvidoria que vai ser enviada de novo)
     if(e && podeEscrever){
