@@ -238,6 +238,7 @@
   .protbox{border:1px solid var(--accent-soft);background:#fbfdfb;border-radius:10px;padding:12px 14px;margin:12px 0 4px;font-size:14px}
   .protbox ol{margin:6px 0 8px;padding-left:20px}
   .protbox li{margin:4px 0;line-height:1.45}
+  .anx-sis img{display:block;max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
   .protplan{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
   .marcadores{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .marcadores button{border:1px solid #d4dad5;background:#f7f8f6;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer}
@@ -1198,12 +1199,12 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       <div class="when"><span>🗓</span><div><b>Quando abrir:</b> ${t.quando}</div></div>
       ${t.aviso ? `<div class="alert"><span>⚠️</span><div>${t.aviso}</div></div>` : ''}
       ${[7,8,9].includes(+t.num) ? quadroProtocolos() : ''}
-      ${quadroAnexarSistema(t)}
       <details class="more">
         <summary>Ver explicação completa</summary>
         ${t.explicacao.map(p=>`<p>${p.replace('{{loginCemig}}', esc(fixos.loginCemig || 'da Watt Wise'))}</p>`).join('')}
         <p><span class="label">Contato no formulário:</span> ${t.contato==='wisecoop' ? 'dados da Wisecoop (nome da cooperativa).' : '<b>nome do cliente</b>, com e-mail e telefone da Wisecoop.'} Número do cliente: deixar em branco.</p>
       </details>
+      ${quadroAnexarSistema(t)}
       ${t.novo ? `<div class="tut-acoes"><button class="btn" type="button" id="btnEditarTipo">Editar este tipo</button><span class="help" style="align-self:center">Criado por ${esc(t.criadoPor||'equipe')}${t.atualizadoEm?' · alterado em '+esc(new Date(t.atualizadoEm).toLocaleDateString('pt-BR')):''}</span></div>` : ''}`;
     if(t.novo) $('btnEditarTipo').onclick = () => abrirTipo(t.id);
     if([7,8,9].includes(+t.num)) ligarPlanUsinas();
@@ -1216,15 +1217,13 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     try{ navigator.clipboard.writeText(t).then(ok, () => toast('Não consegui copiar: selecione e copie com Ctrl+C.')); }catch(e){ toast('Não consegui copiar: selecione e copie com Ctrl+C.'); }
   }
   function quadroAnexarSistema(t){
-    return `<div class="protbox">
-      <b>Depois de enviar: anexar a ouvidoria no sistema da empresa</b>
-      <ol>
-        <li>Quando o site da Cemig mostrar <b>“Reclamação enviada com sucesso, o número do seu protocolo é …”</b>, tire uma <b>captura de tela</b> dessa mensagem (no Windows: <b>Win + Shift + S</b>, ou a Ferramenta de Captura) e salve.</li>
-        <li>No <b>sistema da empresa</b>, abra o cliente e vá na parte de <b>anexar documento</b>.</li>
-        <li>No <b>Assunto</b>, escreva: <code>${esc(assuntoSistema(t.num, ''))}</code> <button class="copy" type="button" id="btnCopAssunto">Copiar</button><br><span class="help">Troque <b>[nº do protocolo]</b> pelo protocolo gerado no final. Ex.: <i>${esc(assuntoSistema(t.num, '1796297638'))}</i>. Depois de registrar aqui, o assunto já pronto (com o protocolo) aparece no cadastro da ouvidoria, no Registro.</span></li>
-        <li>A <b>Descrição</b> pode ficar em branco.</li>
-        <li>Clique em <b>Anexar arquivo</b>, escolha a <b>captura de tela</b> do protocolo e clique em <b>Salvar</b>.</li>
-      </ol>
+    return `<div class="protbox anx-sis">
+      <b>Após a realização da ouvidoria, anexar no sistema da empresa</b>
+      <p class="help" style="margin:6px 0">1. Tire uma captura de tela da mensagem de sucesso do site da Cemig:</p>
+      <img src="img/anexar-sistema-protocolo.png" alt="Mensagem do site da Cemig: Reclamação enviada com sucesso, com o número do protocolo">
+      <p class="help" style="margin:10px 0 6px">2. No sistema da empresa, anexe a captura assim (assunto com o protocolo e o número da reclamação):</p>
+      <img src="img/anexar-sistema-formulario.png" alt="Exemplo no sistema da empresa: Assunto Ouvidoria Cemig - Protocolo 1796297638 (Rec: 6), arquivo anexado e botão Salvar">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="help" style="margin:0">Assunto desta reclamação:</span><code>${esc(assuntoSistema(t.num, ''))}</code><button class="copy" type="button" id="btnCopAssunto">Copiar</button></div>
     </div>`;
   }
 
