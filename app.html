@@ -2201,6 +2201,13 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     $('dReenviar').hidden = !pend || !e || !podeEscrever; $('dExcluir').hidden = !pend || !podeEscrever; $('dDel').innerHTML = '';
     abrirModal('modalDados');
   }
+  // mês de referência de um registro: o campo mesRef; nos antigos, o nome do mês (ex.: "Outubro") com o ano de quando foi criado
+  function mesRefDoRegistro(r){
+    if(r.mesRef) return r.mesRef;
+    const i = MESES_CAP.findIndex(m => String(m).toLowerCase() === String(r.mes || '').toLowerCase()); if(i < 0) return '';
+    const c = new Date(r.criadoEm || r.primeiraTentativa || Date.now()); let a = c.getFullYear(); if(i > c.getMonth()) a--;
+    return a + '-' + String(i + 1).padStart(2, '0');
+  }
   $('dReenviar').onclick = () => {
     const r = registros.find(x => x.id === dadosId); if(!r || !r.envio) return;
     const t = TIPOS.find(x => x.id === r.envio.tipoId) || tipoPorNum(r.reclamacao);
@@ -2208,6 +2215,8 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     atual = t.id; store.set('ouv_tipo', atual);
     valores[atual] = JSON.parse(JSON.stringify(r.envio.valores || {pessoa:'PF'})); checks[atual] = new Set(); salvarLocal();
     pendenteAtual = r.id; store.set('ouv_pend', r.id); resultado = 'ok';
+    // mantém o mês de referência da tentativa anterior (antes ia para o mês atual e a ouvidoria sumia das planilhas daquele mês)
+    const mr = mesRefDoRegistro(r); if(mr) $('s_mes').innerHTML = mesRefOptions(mr);
     anxPend = {};
     (anxFalhas[r.id] || []).forEach(x => { (anxPend[x.documento] = anxPend[x.documento] || []).push(x.file); });
     delete anxFalhas[r.id];
