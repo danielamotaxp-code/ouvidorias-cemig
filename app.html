@@ -430,6 +430,7 @@
       <div id="regWarn"></div>
       <button class="btn primary big" id="btnRegistrar">Registrar ouvidoria →</button>
       <div class="regfoot" id="regFoot"></div>
+      <div id="anxSis"></div>
     </section>
   </aside>
 </div>
@@ -1204,11 +1205,19 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
         ${t.explicacao.map(p=>`<p>${p.replace('{{loginCemig}}', esc(fixos.loginCemig || 'da Watt Wise'))}</p>`).join('')}
         <p><span class="label">Contato no formulário:</span> ${t.contato==='wisecoop' ? 'dados da Wisecoop (nome da cooperativa).' : '<b>nome do cliente</b>, com e-mail e telefone da Wisecoop.'} Número do cliente: deixar em branco.</p>
       </details>
-      ${quadroAnexarSistema(t)}
       ${t.novo ? `<div class="tut-acoes"><button class="btn" type="button" id="btnEditarTipo">Editar este tipo</button><span class="help" style="align-self:center">Criado por ${esc(t.criadoPor||'equipe')}${t.atualizadoEm?' · alterado em '+esc(new Date(t.atualizadoEm).toLocaleDateString('pt-BR')):''}</span></div>` : ''}`;
     if(t.novo) $('btnEditarTipo').onclick = () => abrirTipo(t.id);
     if([7,8,9].includes(+t.num)) ligarPlanUsinas();
-    const cA = $('btnCopAssunto'); if(cA) cA.onclick = () => copiarTexto(assuntoSistema(t.num, ''), 'Assunto copiado: troque o [nº do protocolo] pelo protocolo gerado');
+    renderAnxSis();
+  }
+  // quadro do fim da página (depois de Registrar): exemplo de como anexar no sistema da empresa, com o assunto já montado pelo protocolo digitado/colado
+  function renderAnxSis(){
+    const box = $('anxSis'); if(!box) return;
+    const t = tipo(), prot = ($('s_protocolo').value || '').trim();
+    let res = 'ok'; try{ res = resultado; }catch(e){} // ainda não declarado na primeira renderização
+    box.hidden = res === 'erro';
+    box.innerHTML = quadroAnexarSistema(t, prot);
+    $('btnCopAssunto').onclick = () => { if(!prot){ toast('Cole o protocolo no campo “Nº do protocolo da ouvidoria” primeiro.'); return; } copiarTexto(assuntoSistema(t.num, prot), 'Assunto copiado ✓'); };
   }
   // ---------- depois de enviar: anexar a ouvidoria no sistema da empresa ----------
   const assuntoSistema = (num, prot) => `Ouvidoria Cemig - Protocolo ${prot || '[nº do protocolo]'} (Rec: ${num})`;
@@ -1216,14 +1225,15 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     const ok = () => toast(msg || 'Copiado');
     try{ navigator.clipboard.writeText(t).then(ok, () => toast('Não consegui copiar: selecione e copie com Ctrl+C.')); }catch(e){ toast('Não consegui copiar: selecione e copie com Ctrl+C.'); }
   }
-  function quadroAnexarSistema(t){
+  function quadroAnexarSistema(t, prot){
     return `<div class="protbox anx-sis">
       <b>Após a realização da ouvidoria, anexar no sistema da empresa</b>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0"><span class="help" style="margin:0">Assunto:</span><code>${esc(assuntoSistema(t.num, prot))}</code><button class="copy" type="button" id="btnCopAssunto">Copiar</button></div>
+      ${prot ? '' : '<p class="help" style="margin:0 0 8px">O assunto se completa sozinho quando você cola o protocolo (ou a mensagem inteira de sucesso da Cemig) no campo “Nº do protocolo da ouvidoria”.</p>'}
       <p class="help" style="margin:6px 0">1. Tire uma captura de tela da mensagem de sucesso do site da Cemig:</p>
       <img src="img/anexar-sistema-protocolo.png" alt="Mensagem do site da Cemig: Reclamação enviada com sucesso, com o número do protocolo">
-      <p class="help" style="margin:10px 0 6px">2. No sistema da empresa, anexe a captura assim (assunto com o protocolo e o número da reclamação):</p>
+      <p class="help" style="margin:10px 0 6px">2. No sistema da empresa, anexe a captura assim (cole o assunto acima e clique em Salvar):</p>
       <img src="img/anexar-sistema-formulario.png" alt="Exemplo no sistema da empresa: Assunto Ouvidoria Cemig - Protocolo 1796297638 (Rec: 6), arquivo anexado e botão Salvar">
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="help" style="margin:0">Assunto desta reclamação:</span><code>${esc(assuntoSistema(t.num, ''))}</code><button class="copy" type="button" id="btnCopAssunto">Copiar</button></div>
     </div>`;
   }
 
@@ -1424,6 +1434,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     });
     $('prog').textContent = `${lista.filter(a=>set.has(a)).length} de ${lista.length} separados`;
     renderRegFoot();
+    try{ renderAnxSis(); }catch(e){}
   }
 
   function renderRegFoot(){
@@ -1500,7 +1511,13 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   $('r_mes').innerHTML = mesRefOptions(mesRefAnterior());
   $('fMes').innerHTML += MESES_CAP.map(m => `<option>${m}</option>`).join('');
   $('s_resp').addEventListener('blur', () => { $('s_resp').value = nomeNormal($('s_resp').value); });
-  $('s_protocolo').addEventListener('input', limparAviso);
+  $('s_protocolo').addEventListener('input', () => {
+    const el = $('s_protocolo'), v = el.value;
+    // colou a mensagem inteira ("…o número do seu protocolo é 1796297638 criado em…"): fica só o número
+    const m = /protocolo\D{0,40}?(\d{6,})/i.exec(v) || (/\D/.test(v.trim()) ? /(\d{8,})/.exec(v) : null);
+    if(m && v.trim() !== m[1]) el.value = m[1];
+    limparAviso(); renderAnxSis();
+  });
   $('s_resp').addEventListener('input', limparAviso);
 
   // ---- base64 UTF-8 ----
@@ -1918,7 +1935,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     $('btnRegistrar').textContent = textoBotao();
     desenharAnexos();
   }
-  $('s_result').querySelectorAll('button').forEach(b => b.onclick = () => { resultado = b.dataset.r; desenharResultado(); limparAviso(); });
+  $('s_result').querySelectorAll('button').forEach(b => b.onclick = () => { resultado = b.dataset.r; desenharResultado(); limparAviso(); renderAnxSis(); });
   // tudo o que é copiado para o site da Cemig, guardado junto com o cadastro (deu certo ou não)
   function fotoEnvio(){
     const t = tipo(), v = vals();
