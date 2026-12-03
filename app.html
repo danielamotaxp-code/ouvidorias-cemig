@@ -989,10 +989,11 @@ Peço que sejam tomadas as providências necessárias para concluir o processo o
         'Aprovado o cadastro (até 60 dias úteis após o contrato), os créditos devem começar no mês seguinte, conforme a data de leitura da unidade.',
         'Quando o cadastro já foi feito mas a injeção não começa, abrimos a ouvidoria para saber o motivo e pedir a regularização.'
       ],
-      quando:'Sempre que o prazo previsto para o início da injeção já passou e o cliente ainda não recebe os créditos.',
+      quando:'Depois do prazo para o início da injeção: 60 dias úteis depois da assinatura (sem fins de semana, feriados nacionais e feriados de BH) e mais o mês seguinte, se o cliente ainda não recebe os créditos. Informe a data de assinatura para ver a data',
       campos:[F_NOME_CLI, F_END_CLI, F_INST_CLI, F_UC_CLI,
         {k:'protocolo', label:'Protocolo da última usina (1º nível)', ph:'Usado no campo de 1º nível', help:'Protocolo da última usina em que o cliente está (Ver mais → Linha do Tempo).'},
         {k:'protocolos', label:'Protocolos de todas as usinas por onde passou (vão no relato)', ph:'Ex.: 123456, 234567, 345678', help:'Inclua a usina atual. Separe por vírgula. Os protocolos das unidades consumidoras não entram aqui.'},
+        {k:'dataAss', label:'Data de assinatura do contrato', opt:true, tipo:'date', calc:'60uteis-injecao'},
         F_PF],
       reg:regCli,
       protocolo1:v=>M(v.protocolo,'protocolo por anexo'),
