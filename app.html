@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="config.js"></script>
-<script src="solicitadas.js?v=202611220900"></script>
+<script src="solicitadas.js?v=202612031410"></script>
 <script src="retornos.js?v=202611220900"></script>
 <script src="/central-atendimento/kit/acompanhamento.js?v=202611251305"></script>
 <style>
@@ -3040,7 +3040,8 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   // pedidos que ainda não têm ouvidoria (do mesmo mês de referência): contador na aba, faixa e aviso quando chega um novo
   const ehAx = s => s.origem === 'auditoria-xml';
   function faltamAbrir(){ return solicitacoes.filter(s => !ehAx(s) && !ouvidoriaDa(s)); }
-  function descreverPedido(s){ const d = s.dados || {}; return `Reclamação ${s.tipo} – ${d.nome || d.usinaNome || d.instalacao || d.usinaInst || 'cliente'}${s.mesRef ? ' (' + nomeMesRef(s.mesRef) + ')' : ''}`; }
+  const rotTipo = t => +t === 0 ? 'A definir' : 'Reclamação ' + t;
+  function descreverPedido(s){ const d = s.dados || {}; return `${rotTipo(s.tipo)} – ${d.nome || d.usinaNome || d.instalacao || d.usinaInst || 'cliente'}${s.mesRef ? ' (' + nomeMesRef(s.mesRef) + ')' : ''}`; }
   function avisarSolicitadas(){
     if(!token) return;
     const falta = faltamAbrir(), n = falta.length;
@@ -3127,15 +3128,15 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   }
   function desenharSolForm(){
     const box = $('solForm'); if(!box) return;
-    const x = solAtual, n = +x.tipo, obr = obrigatorios(n), ROT = Object.fromEntries(SOL_CAMPOS);
+    const x = solAtual, n = +x.tipo, tem = x.tipo !== '' && x.tipo != null, obr = obrigatorios(n), ROT = Object.fromEntries(SOL_CAMPOS);
     const campo = k => { const cf = x.conf[k], req = obr.includes(k); return `<label class="${req ? 'pede' : ''}${k === 'outros' || k === 'obs' ? ' full' : ''}${cf ? ' cf-' + cf : ''}">${esc(ROT[k] || k)}${req ? ' *' : ' <small>(opcional)</small>'}${cf === 'ok' ? ' <small class="cf">✓ conferido</small>' : cf === 'confira' ? ' <small class="cf">confira no print</small>' : ''}<input data-sk="${k}" value="${esc(x.dados[k] || '')}"></label>`; };
     const printBox = (papel, rot, f) => `<label class="full">${rot} <small>(opcional — preenche os campos sozinho; pode colar com Ctrl+V)</small><input type="file" data-sprint-in="${papel}" accept="image/*">${f ? `<small>🖼 ${esc(f.name)} · ${esc(x.estado[papel] || '')}</small>` : ''}</label>`;
-    const precisaUsina = n && camposDoTipo(n).some(k => USINA_CAMPOS.includes(k)), precisaCli = n && camposDoTipo(n).some(k => CLI_CAMPOS.includes(k));
+    const precisaUsina = tem && camposDoTipo(n).some(k => USINA_CAMPOS.includes(k)), precisaCli = tem && camposDoTipo(n).some(k => CLI_CAMPOS.includes(k));
     box.innerHTML = `<div class="ret-grid">
-      <label class="full pede">Tipo de reclamação * <select data-sk="tipo"><option value="">— escolha —</option>${Object.keys(SOL.TIPOS).map(k => `<option value="${k}" ${n === +k ? 'selected' : ''}>${esc(SOL.TIPOS[k])}</option>`).join('')}</select></label>
+      <label class="full pede">Tipo de reclamação * <select data-sk="tipo"><option value="">— escolha —</option>${Object.keys(SOL.TIPOS).sort((a, b) => (+a || 99) - (+b || 99)).map(k => `<option value="${k}" ${tem && n === +k ? 'selected' : ''}>${esc(SOL.TIPOS[k])}</option>`).join('')}</select></label>
       <label class="pede">Mês de referência * <select data-sk="mesRef">${mesRefOptions(x.mesRef || '')}</select></label>
       <label class="full">Motivo <small>(opcional)</small> <input data-sk="motivo" value="${esc(x.motivo)}" placeholder="Só se quiser explicar algo a mais"></label>
-      ${n ? `
+      ${tem ? `
         ${precisaCli ? printBox('cliente', 'Print do cliente', x.file) : ''}
         ${precisaUsina ? printBox('usina', 'Print da usina', x.usinaPrint) : ''}
         <span class="st full" style="grid-column:1/-1">Anexe o print <b>ou</b> preencha os campos com *. Protocolo e o resto a equipe busca na hora de abrir.</span>
@@ -3154,7 +3155,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   }
   async function salvarSolicitacoes(){
     const x = solAtual, n = +x.tipo, ROT = Object.fromEntries(SOL_CAMPOS), msg = t => { $('solMsgSalvar').textContent = t; };
-    if(!n) return msg('Escolha o tipo de reclamação.');
+    if(x.tipo === '' || x.tipo == null) return msg('Escolha o tipo de reclamação.');
     if(!googleOn() && !x.semGoogleOk){ x.semGoogleOk = true; return msg('⚠ O Google não está conectado: o pedido não vai para a planilha Ouvidorias Solicitadas. Conecte no topo da página, ou clique de novo em Solicitar para salvar mesmo assim.'); }
     if(!x.mesRef) return msg('Escolha o mês de referência (o mês a que o problema se refere).');
     const faltam = obrigatorios(n).filter(k => !String(x.dados[k] || '').trim());
@@ -3172,7 +3173,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       const duvida = (x.lidoFalhou ? ['print não lido'] : []).concat(faltam.length ? ['faltou ler: ' + faltam.map(k => ROT[k] || k).join(', ')] : []).concat(Object.keys(x.conf).filter(k => x.conf[k] === 'confira' && !x.editado[k] && d[k]).map(k => ROT[k] || k));
       if(duvida.length) d.obs = [d.obs, '⚠ Conferir no print: ' + duvida.join(', ')].filter(Boolean).join(' · ');
       const nova = {id, criadoEm: new Date().toISOString(), por: quem(), tipo: n, mesRef: x.mesRef, motivo: String(x.motivo || '').trim(), dados: d, print: caminho, printUsina, retorno, leituraDuvida: duvida};
-      const dd = await alterarArqJson(ARQ_SOL, o => Object.assign({}, o, {solicitacoes: (o.solicitacoes || []).concat([nova])}), `Ouvidoria solicitada: reclamação ${n} (${quem()})`);
+      const dd = await alterarArqJson(ARQ_SOL, o => Object.assign({}, o, {solicitacoes: (o.solicitacoes || []).concat([nova])}), `Ouvidoria solicitada: ${n ? 'reclamação ' + n : 'a definir'} (${quem()})`);
       solicitacoes = dd.solicitacoes; solAtual = novoPedido(); desenharSolForm();
       msg('Ouvidoria solicitada ✓');
       await sincronizarSolicitadas(false);
@@ -3200,7 +3201,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   }
   function tabelaSol(itens, filtro){
     return itens.length ? `<table class="ret-tab"><thead><tr><th>Data</th><th>Reclamação</th><th>Cliente / usina</th><th>Motivo</th><th>Pedido por</th><th>Situação</th><th></th></tr></thead><tbody>${itens.map(({s, r}) => `<tr>
-      <td>${esc(fmtData(String(s.criadoEm).slice(0, 10)))}</td><td>Reclamação ${esc(s.tipo)}</td>
+      <td>${esc(fmtData(String(s.criadoEm).slice(0, 10)))}</td><td>${esc(rotTipo(s.tipo))}</td>
       <td>${esc(s.dados.nome || s.dados.usinaNome || '')}<br><small>${s.dados.instalacao ? 'Inst. ' + esc(s.dados.instalacao) : ''}${s.dados.uc ? ' · UC ' + esc(s.dados.uc) : ''}${s.dados.usinaInst ? ' · Usina ' + esc(s.dados.usinaInst) : ''}</small></td>
       <td>${esc(s.motivo || '')}${(s.leituraDuvida || []).length ? `<br><span class="ret-pill responder" title="A leitura do print deu dúvida">⚠ Conferir no print: ${esc(s.leituraDuvida.join(', '))}</span>` : ''}</td><td>${esc(s.por || '')}</td>
       <td>${r ? `<span class="ret-pill encerrado">Aberta${r.protocolo ? ' · ' + esc(r.protocolo) : ''}</span>` : '<span class="ret-pill responder">A abrir</span>'}</td>
@@ -3212,7 +3213,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     box.querySelectorAll('[data-sprint]').forEach(b => b.onclick = () => baixarArquivo({caminho: b.dataset.sprint, nome: b.dataset.sprint.split('/').pop()}, true));
     box.querySelectorAll('[data-sabrir]').forEach(b => b.onclick = () => {
       const s = solicitacoes.find(z => z.id === b.dataset.sabrir); if(!s) return;
-      try{ localStorage.setItem('ouv_prefill', JSON.stringify({reclamacao: s.tipo, mesRef: s.mesRef || '', valores: SOL.valoresGerar(s), lista: ehAx(s) ? 'Auditoria XML (' + (s.deOnde || '') + ')' : 'solicitação de ' + (s.por || ''), em: Date.now()})); }catch(e){}
+      try{ localStorage.setItem('ouv_prefill', JSON.stringify({reclamacao: +s.tipo || '', mesRef: s.mesRef || '', valores: SOL.valoresGerar(s), lista: ehAx(s) ? 'Auditoria XML (' + (s.deOnde || '') + ')' : 'solicitação de ' + (s.por || ''), em: Date.now()})); }catch(e){}
       aplicarPrefill();
       if((s.retorno || []).length) levarRetorno(s.retorno);
     });
@@ -3428,7 +3429,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     if(!$('solForm')) return;
     desenharSolForm();
     document.addEventListener('paste', e => {
-      if($('viewSolicitadas').hidden || !solAtual.tipo) return;
+      if($('viewSolicitadas').hidden || solAtual.tipo === '') return;
       const f = [...(e.clipboardData && e.clipboardData.items || [])].filter(it => /^image\//.test(it.type)).map(it => it.getAsFile()).filter(Boolean)[0];
       if(!f) return; e.preventDefault();
       const papel = camposDoTipo(solAtual.tipo).some(k => CLI_CAMPOS.includes(k)) && !solAtual.file ? 'cliente' : 'usina';

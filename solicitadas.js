@@ -19,12 +19,13 @@
     6: 'Reclamação 6 – conta do cliente não disponibilizada',
     7: 'Reclamação 7 – cobrar conclusão do cadastro (prazo de 60 dias úteis)',
     8: 'Reclamação 8 – cadastro feito, mas os créditos não começaram',
-    9: 'Reclamação 9 – créditos começaram abaixo do solicitado'
+    9: 'Reclamação 9 – créditos começaram abaixo do solicitado',
+    0: 'A definir – tipo de reclamação ainda não indicado'
   };
   // campos que quem pede precisa passar (o protocolo a equipe busca)
   var PEDE = {
     1: ['usinaInst', 'usinaUc'], 2: ['usinaInst', 'usinaUc'], 3: ['usinaInst', 'usinaUc', 'outros'], 4: ['usinaInst', 'usinaUc', 'outros'],
-    5: ['usinaInst', 'uc', 'doc'], 6: ['nome', 'instalacao', 'uc'], 7: ['nome', 'instalacao', 'uc', 'outros'], 8: ['nome', 'instalacao', 'uc'], 9: ['nome', 'instalacao', 'uc']
+    5: ['usinaInst', 'uc', 'doc'], 6: ['nome', 'instalacao', 'uc'], 7: ['nome', 'instalacao', 'uc', 'outros'], 8: ['nome', 'instalacao', 'uc'], 9: ['nome', 'instalacao', 'uc'], 0: ['nome', 'instalacao', 'uc']
   };
   var NAO_VALE = {
     1: ['nome', 'instalacao', 'uc', 'doc'], 2: ['nome', 'instalacao', 'uc', 'doc'], 3: ['nome', 'instalacao', 'uc', 'doc'], 4: ['nome', 'instalacao', 'uc', 'doc'],
