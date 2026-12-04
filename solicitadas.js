@@ -20,16 +20,17 @@
     7: 'Reclamação 7 – cobrar conclusão do cadastro (prazo de 60 dias úteis)',
     8: 'Reclamação 8 – cadastro feito, mas os créditos não começaram',
     9: 'Reclamação 9 – créditos começaram abaixo do solicitado',
+    10: 'Reclamação 10 – ouvidoria passou do prazo de retorno',
     0: 'A definir – tipo de reclamação ainda não indicado'
   };
   // campos que quem pede precisa passar (o protocolo a equipe busca)
   var PEDE = {
     1: ['usinaInst', 'usinaUc'], 2: ['usinaInst', 'usinaUc'], 3: ['usinaInst', 'usinaUc', 'outros'], 4: ['usinaInst', 'usinaUc', 'outros'],
-    5: ['usinaInst', 'uc', 'doc'], 6: ['nome', 'instalacao', 'uc'], 7: ['nome', 'instalacao', 'uc', 'outros'], 8: ['nome', 'instalacao', 'uc'], 9: ['nome', 'instalacao', 'uc'], 0: ['nome', 'instalacao', 'uc']
+    5: ['usinaInst', 'uc', 'doc'], 6: ['nome', 'instalacao', 'uc'], 7: ['nome', 'instalacao', 'uc', 'outros'], 8: ['nome', 'instalacao', 'uc'], 9: ['nome', 'instalacao', 'uc'], 10: ['nome', 'instalacao', 'uc', 'outros'], 0: ['nome', 'instalacao', 'uc']
   };
   var NAO_VALE = {
     1: ['nome', 'instalacao', 'uc', 'doc'], 2: ['nome', 'instalacao', 'uc', 'doc'], 3: ['nome', 'instalacao', 'uc', 'doc'], 4: ['nome', 'instalacao', 'uc', 'doc'],
-    5: ['instalacao', 'usinaUc'], 6: ['doc', 'usinaNome', 'usinaInst', 'usinaUc'], 7: ['doc', 'usinaNome', 'usinaInst', 'usinaUc'], 8: ['doc', 'usinaNome', 'usinaInst', 'usinaUc'], 9: ['doc', 'usinaNome', 'usinaInst', 'usinaUc']
+    5: ['instalacao', 'usinaUc'], 6: ['doc', 'usinaNome', 'usinaInst', 'usinaUc'], 7: ['doc', 'usinaNome', 'usinaInst', 'usinaUc'], 8: ['doc', 'usinaNome', 'usinaInst', 'usinaUc'], 9: ['doc', 'usinaNome', 'usinaInst', 'usinaUc'], 10: ['doc', 'usinaNome', 'usinaInst', 'usinaUc']
   };
 
   function depoisDe(t, re) { var m = re.exec(t); return m ? m[1].trim() : ''; }
@@ -61,12 +62,15 @@
   /** Valores para o formulário "Gerar ouvidoria" daquela reclamação. */
   function valoresGerar(s) {
     var n = +s.tipo, d = s.dados || {}, pj = dig(d.doc).length > 11;
+    // 10 (passou do prazo): campos da reclamação da ouvidoria anterior + nº, data e prazo dela
+    if (n === 10) { var b = valoresGerar({ tipo: +d.tipoAnt || 6, dados: d }); b.tipoAnt = String(+d.tipoAnt || 6); b.numOuvAnt = d.numOuvAnt || ''; b.dataAnt = d.dataAnt || ''; b.prazoAnt = d.prazoAnt || ''; return b; }
     if (n >= 1 && n <= 4) return { nomeUsina: d.usinaNome || '', instalacao: d.usinaInst || '', ucUsina: d.usinaUc || '', protocolo: d.protocolo || '' };
     if (n === 5) return { nomeUsina: d.usinaNome || '', instalacao: d.usinaInst || '', uc: d.uc || '', doc: d.doc || '', protocolo: d.protocolo || '' };
-    return { nomeCliente: d.nome || '', instalacao: d.instalacao || '', uc: d.uc || '', pessoa: pj ? 'PJ' : 'PF', protocolo: d.protocolo || '' };
+    var v = { nomeCliente: d.nome || '', instalacao: d.instalacao || '', uc: d.uc || '', pessoa: pj ? 'PJ' : 'PF', protocolo: d.protocolo || '' };
+    return v;
   }
   // reclamações em que quem pede tem que anexar um retorno da Cemig (vai junto na ouvidoria)
-  var RETORNO = { 5: 'Resposta da Cemig “Cadastro de unidade recebedora” (a que apontou a divergência)' };
+  var RETORNO = { 5: 'Resposta da Cemig “Cadastro de unidade recebedora” (a que apontou a divergência)', 10: 'Confirmação do registro da ouvidoria anterior (com o nº e o prazo)' };
 
   /* ---------- leitura "garantida" do print do sistema (layout sempre igual) ----------
      1ª passada: texto todo (para nomes e rótulos, com a posição de cada palavra).

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="config.js"></script>
-<script src="solicitadas.js?v=202612031410"></script>
+<script src="solicitadas.js?v=202612041430"></script>
 <script src="retornos.js?v=202612041420"></script>
 <script src="/central-atendimento/kit/acompanhamento.js?v=202611251305"></script>
 <style>
@@ -1011,10 +1011,55 @@ Minha unidade já foi incluída na usina, conforme solicitações registradas no
 Diante disso, solicito a verificação do motivo pelo qual a injeção de energia ainda não foi iniciada, a identificação de possíveis pendências e a regularização do envio dos créditos para minha unidade consumidora.
 
 Peço que sejam tomadas as providências necessárias com a maior brevidade possível, bem como informado um prazo para o início efetivo da compensação de energia.`
+    },
+    {
+      // demanda da Paula (04/12/2026): a Cemig confirmou a ouvidoria com prazo (ex.: 10 dias úteis), o prazo passou e não houve retorno nem solução.
+      // Vale para qualquer reclamação: escolhe-se a reclamação da ouvidoria anterior e os campos e documentos seguem os dela (cliente ou usina).
+      num:10, id:'sem-retorno-prazo',
+      titulo:'Ouvidoria que passou do prazo de retorno',
+      curto:'A Cemig não respondeu a ouvidoria anterior no prazo',
+      motivoReg:'Ouvidoria anterior sem retorno no prazo',
+      get grupo(){ return R10.base().grupo; },
+      get contato(){ return R10.base().contato; },
+      objetivo:'Cobrar a Cemig quando uma ouvidoria já aberta (de qualquer reclamação) passou do prazo de resposta informado por ela, sem retorno e sem solução.',
+      explicacao:[
+        'Quando registramos uma ouvidoria, a Cemig manda a confirmação com o número da ouvidoria e o prazo para responder (normalmente 10 dias úteis).',
+        'Passado esse prazo, verificamos se o problema foi resolvido. Se não houve resolução nem retorno da Cemig, abrimos uma nova ouvidoria reclamando da falta de retorno da anterior.',
+        'Escolha a <b>reclamação da ouvidoria anterior</b>: os dados (do cliente ou da usina) e os documentos seguem os daquela reclamação, mais o <b>retorno da Cemig</b> com o número e o prazo.',
+        'Na aba <b>Retorno das ouvidorias</b>, a ouvidoria com prazo vencido aparece em <b>Avaliar</b>; o botão <b>Abrir outra ouvidoria</b> já escolhe esta reclamação e leva os dados da anterior.'
+      ],
+      quando:'Depois do prazo de resposta da ouvidoria anterior (o que a Cemig informou na confirmação do registro), se o problema não foi resolvido e a Cemig não deu retorno.',
+      get campos(){
+        const b = R10.base();
+        return [{k:'tipoAnt', tipo:'select', label:'Reclamação da ouvidoria anterior', opcoes:() => R10.opcoes(), help:'Os campos e os documentos abaixo seguem os dessa reclamação.'}]
+          .concat(b.campos.filter(c => c.tipo !== 'pfpj'), [
+            {k:'numOuvAnt', label:'Nº da ouvidoria anterior (protocolo do retorno da Cemig)', ph:'Ex.: 1273800516', help:'Está no retorno da Cemig que confirmou o registro.'},
+            {k:'dataAnt', label:'Data de abertura da ouvidoria anterior', tipo:'date'},
+            {k:'prazoAnt', label:'Prazo de resposta que a Cemig informou', tipo:'date', help:'Data em que acabou o prazo (ex.: 10 dias úteis depois do registro).'}],
+            b.campos.some(c => c.tipo === 'pfpj') ? [F_PF] : []);
+      },
+      reg:v => R10.base().reg(v),
+      protocolo1:v => R10.base().protocolo1(v),
+      anexos:v => ['Retorno da Cemig com o nº e o prazo da ouvidoria anterior'].concat(R10.base().anexos(v)),
+      relato:v => {
+        const b = R10.base(), cli = b.contato === 'cliente';
+        const unidade = cli ? `minha unidade consumidora nº ${ucRelato(v)}` : `a usina de instalação nº ${M(T(v.instalacao),'instalação da usina')}`;
+        const assunto = String(b.motivoReg || b.curto || '').replace(/[.\s]+$/, '');
+        return `Em ${M(fmtData(v.dataAnt),'data da ouvidoria anterior')}, ${cli ? 'registrei' : 'registramos'} a ouvidoria nº ${M(T(v.numOuvAnt),'nº da ouvidoria anterior')}, vinculada ao protocolo nº ${b.protocolo1(v)}, referente a ${unidade}${assunto ? ', sobre ' + assunto.charAt(0).toLowerCase() + assunto.slice(1) : ''}.
+
+Na confirmação do registro, a Cemig informou que a resposta seria dada dentro do prazo, encerrado em ${M(fmtData(v.prazoAnt),'prazo de resposta')}. Entretanto, o prazo terminou e até o momento não ${cli ? 'recebi' : 'recebemos'} nenhum retorno sobre a ouvidoria, nem a solução do problema apresentado.
+
+Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M(T(v.numOuvAnt),'nº da ouvidoria anterior')}, a verificação da situação ${cli ? 'da minha unidade consumidora' : 'da usina'} e a solução do problema com a maior brevidade possível, bem como a informação de um prazo para a conclusão.`;
+      }
     }
   ];
   const motivoPadrao = t => `${t.motivoReg}, reclamação ${t.num}.`;
   const tipoPorNum = n => TIPOS.find(t => t.num === +n);
+  // reclamação 10: a reclamação da ouvidoria anterior (1 a 9 ou tipos novos) define campos, documentos e contato
+  const R10 = {
+    opcoes: () => TIPOS.filter(t => t.num !== 10).map(t => ({v: String(t.num), label: 'Reclamação ' + t.num + ' — ' + String(t.titulo).replace(/^(Clientes|Usinas)\s*—\s*/, '')})),
+    base: () => { const n = +((valores['sem-retorno-prazo'] || {}).tipoAnt || 6); return TIPOS.find(t => t.num === n && t.num !== 10) || TIPOS.find(t => t.num === 6); }
+  };
   const grupoDe = num => { const t = tipoPorNum(num); return t ? (t.grupo === 'Usinas' ? 'gerador' : 'cliente') : (+num <= 5 ? 'gerador' : 'cliente'); };
 
   // ---------- tipos novos (criados pela equipe no site; ficam em tipos.json no repositório privado) ----------
@@ -1309,6 +1354,11 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
           <div class="rowend">${inp('cidade','Cidade','')}<div class="field"><label for="f_estado">Estado</label><select id="f_estado" data-k="estado">${UFS.map(u => `<option ${u===uf?'selected':''}>${u}</option>`).join('')}</select></div></div>
         </fieldset>`;
       }
+      if(c.tipo === 'select'){
+        const ops = c.opcoes(), atualV = v[c.k] || (ops.find(o => o.v === '6') || ops[0] || {}).v || '';
+        v[c.k] = atualV;
+        return `<div class="field" id="fw_${c.k}"><label for="f_${c.k}">${c.label}</label><select id="f_${c.k}" data-k="${c.k}">${ops.map(o => `<option value="${esc(o.v)}" ${o.v === String(atualV) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>${c.help ? `<div class="help">${c.help}</div>` : ''}</div>`;
+      }
       const type = c.tipo === 'date' ? 'date' : c.tipo === 'month' ? 'month' : 'text';
       return `<div class="field" id="fw_${c.k}">
         <label for="f_${c.k}">${c.label}${c.opt?' <span class="opt">(opcional)</span>':''}</label>
@@ -1318,7 +1368,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       </div>`;
     }).join('');
     $('form').querySelectorAll('input[data-k], select[data-k]').forEach(inp => {
-      inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => { vals()[inp.dataset.k] = inp.value; salvarLocal(); renderResult(); renderCalcs(); limparAviso(); if(inp.dataset.k === 'cep') buscarCep(inp); });
+      inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', () => { vals()[inp.dataset.k] = inp.value; salvarLocal(); if(inp.dataset.k === 'tipoAnt'){ renderGerador(); return; } renderResult(); renderCalcs(); limparAviso(); if(inp.dataset.k === 'cep') buscarCep(inp); });
       if(inp.dataset.nome){
         inp.addEventListener('blur', () => {
           const n = nomeNormal(inp.value);
@@ -2903,14 +2953,14 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       <td>${r.semCadastro ? `<b>${esc(r.nome || 'sem nome')}</b><br><small class="ret-pill responder">não está na plataforma</small>` : `<button class="lnk" type="button" data-rdados="${esc(r.id)}">${esc(r.nome || 'sem nome')}</button>`}<br><small>${r.reclamacao ? 'Recl. ' + esc(r.reclamacao) : ''}${r.protocolo ? ' · ' + esc(r.protocolo) : ''}${t.numOuvidoria || r.numOuvidoria ? ' · Ouv. ' + esc(t.numOuvidoria || r.numOuvidoria) : ''}${r.uc ? ' · UC ' + esc(r.uc) : ''}</small>${t.arquivo ? `<br><button class="lnk" type="button" data-retpdf2="${esc(t.arquivo)}">Ver PDF</button>` : ''}</td>
       <td><small>${esc(RT.TIPOS[t.tipo] || t.tipo)}</small><br>${esc((t.resumo || '').slice(0, 220))}${(t.resumo || '').length > 220 ? '…' : ''}</td>
       <td>${esc(fmtData(prazoRet(t)))}</td>
-      <td style="white-space:pre-line">${esc((t.acao || t.pedido || '').slice(0, 700))}<br><small>Nova ouvidoria: <b${novaHoje(r, t) === 'avaliar' ? ' class="ret-pill avaliar"' : ''}>${esc(RT.NOVA[novaHoje(r, t)] || '')}${t.tipoNova ? ' · Reclamação ' + esc(t.tipoNova) : ''}</b>${t.solicitacaoId ? ' · já está em Ouvidorias solicitadas' : ''}${t.responsavelAval ? ' · avalia: ' + esc(t.responsavelAval) : ''}</small></td>
-      <td><span class="ret-pill ${esc(situacaoPlan(t))}">${esc(RT.SITUACOES[situacaoPlan(t)] || t.situacao)}</span>${sitHoje(r, t) === 'avaliar' ? `<br><small>A Cemig resolveu ou vamos cobrar com outra ouvidoria?</small><span class="ret-aval"><button class="btn" type="button" data-rraval="resolvida|${esc(r.id || SEM)}|${esc(t.id)}">A Cemig resolveu</button><button class="btn" type="button" data-rraval="cobrar|${esc(r.id || SEM)}|${esc(t.id)}">Abrir outra ouvidoria</button></span>` : ''}</td>
+      <td style="white-space:pre-line">${esc((t.acao || t.pedido || '').slice(0, 700))}<br><small>Nova ouvidoria: <b${novaHoje(r, t) === 'avaliar' ? ' class="ret-pill avaliar"' : ''}>${esc(RT.NOVA[novaHoje(r, t)] || '')}${t.tipoNova ? ' · Reclamação ' + esc(t.tipoNova) : ''}</b>${t.solicitacaoId === 'gerada-direto' ? ' · aberta pelo Gerar ouvidoria' : t.solicitacaoId ? ' · já está em Ouvidorias solicitadas' : ''}${t.responsavelAval ? ' · avalia: ' + esc(t.responsavelAval) : ''}</small></td>
+      <td><span class="ret-pill ${esc(situacaoPlan(t))}">${esc(RT.SITUACOES[situacaoPlan(t)] || t.situacao)}</span>${sitHoje(r, t) === 'avaliar' ? `<br><small>A Cemig resolveu ou vamos cobrar com outra ouvidoria?</small><span class="ret-aval"><button class="btn" type="button" data-rraval="resolvida|${esc(r.id || SEM)}|${esc(t.id)}">A Cemig resolveu</button><button class="btn" type="button" data-rraval="cobrar|${esc(r.id || SEM)}|${esc(t.id)}">Pedir outra ouvidoria</button><button class="btn primary" type="button" data-rr10="${esc(r.id || SEM)}|${esc(t.id)}" title="Abre o Gerar ouvidoria com a Reclamação 10 já preenchida">Abrir ouvidoria: sem resolução nem retorno</button></span>` : ''}</td>
       <td>${retEditando === t.id ? `<div class="ret-resp"><textarea id="rrTxt" placeholder="O que verificamos / respondemos">${esc(t.nossaResposta || '')}</textarea>
           <input type="date" id="rrData" value="${esc(t.respostaData || isoHoje())}">
           <select id="rrSit">${Object.keys(RT.SITUACOES).map(v => `<option value="${v}" ${v === (retPre.sit || t.situacao) ? 'selected' : ''}>${esc(RT.SITUACOES[v])}</option>`).join('')}</select>
           <input id="rrResp" list="rrPessoas" placeholder="Responsável pela avaliação" value="${esc(t.responsavelAval || '')}"><datalist id="rrPessoas">${[...new Set(registros.map(z => z.responsavel).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
           <select id="rrNova">${Object.keys(RT.NOVA).map(v => `<option value="${v}" ${v === (retPre.nova || novaHoje(r, t)) ? 'selected' : ''}>Nova ouvidoria: ${esc(RT.NOVA[v])}</option>`).join('')}</select>
-          <select id="rrTipoNova"><option value="">Tipo da nova ouvidoria…</option>${Object.keys(SOL.TIPOS).map(n => `<option value="${n}" ${+n === +t.tipoNova ? 'selected' : ''}>${esc(SOL.TIPOS[n])}</option>`).join('')}</select>
+          <select id="rrTipoNova"><option value="">Tipo da nova ouvidoria…</option>${Object.keys(SOL.TIPOS).map(n => `<option value="${n}" ${+n === +(retPre.tipoNova || t.tipoNova) ? 'selected' : ''}>${esc(SOL.TIPOS[n])}</option>`).join('')}</select>
           <span><button class="btn primary" type="button" data-rrsalva="${esc(r.id || SEM)}|${esc(t.id)}">Salvar</button> <button class="lnk" type="button" data-rrcancela="1">Cancelar</button></span></div>`
         : `${t.nossaResposta ? esc(t.nossaResposta.slice(0, 160)) + (t.respostaData ? `<br><small>${esc(fmtData(t.respostaData))}</small>` : '') + '<br>' : ''}<button class="lnk" type="button" data-rredita="${esc(t.id)}">${t.nossaResposta ? 'Editar' : 'Registrar o que foi feito'}</button>`}</td></tr>`).join('')}</tbody></table>`
       : '<p class="count-note">Nenhum retorno aqui.</p>';
@@ -2918,10 +2968,23 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     $('retLista').querySelectorAll('[data-retpdf2]').forEach(b => b.onclick = () => baixarArquivo({caminho: b.dataset.retpdf2, nome: b.dataset.retpdf2.split('/').pop()}, true));
     $('retLista').querySelectorAll('[data-rredita]').forEach(b => b.onclick = () => { retEditando = b.dataset.rredita; retPre = {}; renderRetornos(); });
     $('retLista').querySelectorAll('[data-rrcancela]').forEach(b => b.onclick = () => { retEditando = null; retPre = {}; renderRetornos(); });
+    // Avaliar: abrir já a Reclamação 10 no gerador, com os dados e o retorno da Cemig da anterior
+    $('retLista').querySelectorAll('[data-rr10]').forEach(b => b.onclick = () => {
+      const [rid, tid] = b.dataset.rr10.split('|'), it = todosRetornos().find(({r, t}) => t.id === tid && (r.id || SEM) === rid); if(!it) return;
+      const d = dadosDoRetorno(it.r, it.t);
+      try{ localStorage.setItem('ouv_prefill', JSON.stringify({reclamacao: 10, mesRef: '', valores: SOL.valoresGerar({tipo: 10, dados: d}), lista: 'retorno de ' + (it.r.nome || 'cliente'), em: Date.now()})); }catch(e){}
+      aplicarPrefill();
+      if(it.t.arquivo) levarRetorno([{caminho: it.t.arquivo, nome: it.t.nomeArquivo || it.t.arquivo.split('/').pop(), tipo: 'application/pdf'}]);
+      // o retorno sai do Avaliar: nova ouvidoria = Sim, Reclamação 10 (aberta direto, sem passar por Ouvidorias solicitadas)
+      const patch = {novaOuvidoria: 'sim', tipoNova: 10, novaDecidida: true, situacao: 'nova_ouvidoria', solicitacaoId: 'gerada-direto', responsavelAval: it.t.responsavelAval || quem()};
+      (rid === SEM ? alterarSemCadastro(l => l.map(t => t.id === tid ? Object.assign({}, t, patch) : t), `Retorno: abriu a Reclamação 10 (${quem()})`)
+        : alterar(l => l.map(z => z.id !== rid ? z : Object.assign({}, z, {retornos: (z.retornos || []).map(t => t.id === tid ? Object.assign({}, t, patch) : t)})), `Retorno: abriu a Reclamação 10 (${quem()})`))
+        .then(() => { agendarGoogle(); }).catch(() => {});
+    });
     // Avaliar: "A Cemig resolveu" -> Resolvida; "Abrir outra ouvidoria" -> nova ouvidoria (escolhe o tipo e salva)
     $('retLista').querySelectorAll('[data-rraval]').forEach(b => b.onclick = () => {
       const [acao, , tid] = b.dataset.rraval.split('|');
-      retEditando = tid; retPre = acao === 'resolvida' ? {sit: 'resolvida', nova: 'nao'} : {sit: 'nova_ouvidoria', nova: 'sim'};
+      retEditando = tid; retPre = acao === 'resolvida' ? {sit: 'resolvida', nova: 'nao'} : {sit: 'nova_ouvidoria', nova: 'sim', tipoNova: 10};
       renderRetornos(); const tx = $('rrTxt'); if(tx){ if(!tx.value) tx.placeholder = acao === 'resolvida' ? 'O que conferimos (ex.: fatura de dezembro já veio com a compensação)' : 'Por que vamos cobrar de novo'; tx.focus(); }
     });
     $('retLista').querySelectorAll('[data-rrsalva]').forEach(b => b.onclick = async () => {
@@ -2981,6 +3044,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     if(mudou(17)) p.respostaData = deBR(cel(17));
     if(mudou(18)){ const k = chaveDe(RT.SITUACOES, cel(18)); if(k) p.situacao = k === 'avaliar' ? 'aguardando_cemig' : k; }
     if(p.novaOuvidoria === 'sim' && !p.situacao) p.situacao = 'nova_ouvidoria';
+    if(p.novaOuvidoria === 'sim' && !p.tipoNova && !t0.tipoNova && t0.tipo === 'registro') p.tipoNova = 10; // passou do prazo sem retorno
     if(p.novaOuvidoria === 'nao' && !p.situacao) p.situacao = 'resolvida'; // não precisa abrir = resolvida
     if(mudou(0)){
       if(cel(0) === 'true') Object.assign(p, {situacao: 'resolvida', novaOuvidoria: 'nao', novaDecidida: true});
@@ -3049,17 +3113,23 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     }catch(e){ toast('Planilha de retornos: ' + (e.message || e)); }
   }
   // "Abrir nova ouvidoria? Sim" + tipo escolhido → vira um pedido em Ouvidorias solicitadas, com os dados que já temos
+  // dados do cliente/usina e da ouvidoria anterior, para pedir ou abrir a nova ouvidoria
+  function dadosDoRetorno(r, t){
+    const reg = r.semCadastro ? null : registros.find(z => z.id === r.id);
+    const campos = ((reg && reg.envio && reg.envio.campos) || []);
+    const campo = re => ((campos.find(c => re.test(c.k)) || {}).v || '').trim();
+    return {nome: r.nome || '', instalacao: String(r.instalacao || '').replace(/\D/g, ''), uc: String(r.uc || t.uc || '').replace(/\D/g, ''),
+      doc: ((campos.find(c => /cpf|cnpj/i.test(c.k) && !/watt/i.test(c.k)) || {}).v || '').replace(/\D/g, ''),
+      usinaNome: campo(/nome da usina/i) || (reg && reg.grupo === 'gerador' ? r.nome || '' : ''), usinaInst: reg && reg.grupo === 'gerador' ? String(r.instalacao || '').replace(/\D/g, '') : '', usinaUc: reg && reg.grupo === 'gerador' ? String(r.uc || '').replace(/\D/g, '') : '',
+      outros: `Retorno da Cemig de ${fmtData(t.dataISO)}${r.protocolo ? ' · protocolo anterior ' + r.protocolo : ''}${t.numOuvidoria ? ' · ouvidoria ' + t.numOuvidoria : ''}`, obs: t.nossaResposta || '',
+      // reclamação 10 (passou do prazo): dados da ouvidoria anterior já vão para o gerador
+      tipoAnt: r.reclamacao || '', protocolo: r.protocolo || t.protocoloCitado || '', numOuvAnt: t.numOuvidoria || r.numOuvidoria || '', dataAnt: r.dataAbertura || '', prazoAnt: prazoRet(t) || ''};
+  }
   async function criarSolicitacoesDosRetornos(){
     const novas = [], marcarReg = {}, marcarSem = {};
     todosRetornos().forEach(({r, t}) => {
       if(t.novaOuvidoria !== 'sim' || !t.tipoNova || t.solicitacaoId) return;
-      const reg = r.semCadastro ? null : registros.find(z => z.id === r.id);
-      const id = novoId(), campos = ((reg && reg.envio && reg.envio.campos) || []);
-      const campo = re => ((campos.find(c => re.test(c.k)) || {}).v || '').trim();
-      const dados = {nome: r.nome || '', instalacao: String(r.instalacao || '').replace(/\D/g, ''), uc: String(r.uc || t.uc || '').replace(/\D/g, ''),
-        doc: ((campos.find(c => /cpf|cnpj/i.test(c.k) && !/watt/i.test(c.k)) || {}).v || '').replace(/\D/g, ''),
-        usinaNome: campo(/nome da usina/i), usinaInst: '', usinaUc: '',
-        outros: `Retorno da Cemig de ${fmtData(t.dataISO)}${r.protocolo ? ' · protocolo anterior ' + r.protocolo : ''}${t.numOuvidoria ? ' · ouvidoria ' + t.numOuvidoria : ''}`, obs: t.nossaResposta || ''};
+      const id = novoId(), dados = dadosDoRetorno(r, t);
       novas.push({id, criadoEm: new Date().toISOString(), por: t.responsavelAval || quem(), tipo: +t.tipoNova, motivo: 'Nova ouvidoria após o retorno da Cemig', dados, print: '', printUsina: '', retorno: t.arquivo ? [{caminho: t.arquivo, nome: t.nomeArquivo || 'retorno.pdf', tipo: 'application/pdf'}] : [], origem: {retornoId: t.id, registroId: r.id || ''}});
       if(r.semCadastro) marcarSem[t.id] = id; else (marcarReg[r.id] = marcarReg[r.id] || {})[t.id] = id;
     });
