@@ -2929,6 +2929,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       if(patch.novaOuvidoria === 'sim' && !patch.tipoNova){ toast('Escolha o tipo da nova ouvidoria.'); return; }
       if(patch.situacao === 'avaliar') patch.situacao = 'aguardando_cemig'; // Avaliar vem sozinho pelo prazo
       patch.novaDecidida = patch.novaOuvidoria !== 'avaliar';
+      if(patch.novaOuvidoria === 'nao' && ['aguardando_cemig', 'verificar', 'respondido', 'responder'].includes(patch.situacao)) patch.situacao = 'resolvida'; // não precisa abrir = resolvida
       retPre = {};
       b.disabled = true;
       try{
@@ -2956,7 +2957,12 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   const deBR = v => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
   const chaveDe = (mapa, rot) => Object.keys(mapa).find(k => mapa[k] === rot) || '';
   // "Abrir nova ouvidoria?" de hoje: prazo vencido e ninguém decidiu ainda -> Avaliar
-  function novaHoje(r, t){ return sitHoje(r, t) === 'avaliar' ? 'avaliar' : (t.novaOuvidoria || 'avaliar'); }
+  // dentro do prazo (confirmação do registro) fica em branco; "Não" escolhido = Resolvida (Daniela, 04/12)
+  function novaHoje(r, t){
+    if(sitHoje(r, t) === 'avaliar') return 'avaliar';
+    if(t.novaOuvidoria === 'nao' && !t.novaDecidida && t.situacao === 'aguardando_cemig') return '';
+    return t.novaOuvidoria || 'avaliar';
+  }
   function situacaoPlan(t){ return t.situacao === 'avaliar' ? 'aguardando_cemig' : t.situacao; }
   function linhaRet(r, t){
     return [t.situacao === 'resolvida', fmtData(t.dataISO), r.nome || '', r.instalacao || '', r.uc || t.uc || '', r.reclamacao ? 'Reclamação ' + r.reclamacao : '', r.protocolo || t.protocoloCitado || '', t.numOuvidoria || r.numOuvidoria || '',
@@ -2975,7 +2981,11 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     if(mudou(17)) p.respostaData = deBR(cel(17));
     if(mudou(18)){ const k = chaveDe(RT.SITUACOES, cel(18)); if(k) p.situacao = k === 'avaliar' ? 'aguardando_cemig' : k; }
     if(p.novaOuvidoria === 'sim' && !p.situacao) p.situacao = 'nova_ouvidoria';
-    if(mudou(0)){ if(cel(0) === 'true') p.situacao = 'resolvida'; else if((p.situacao || t0.situacao) === 'resolvida') p.situacao = 'aguardando_cemig'; }
+    if(p.novaOuvidoria === 'nao' && !p.situacao) p.situacao = 'resolvida'; // não precisa abrir = resolvida
+    if(mudou(0)){
+      if(cel(0) === 'true') Object.assign(p, {situacao: 'resolvida', novaOuvidoria: 'nao', novaDecidida: true});
+      else if((p.situacao || t0.situacao) === 'resolvida') Object.assign(p, {situacao: 'aguardando_cemig', novaOuvidoria: 'avaliar', novaDecidida: false});
+    }
     return p;
   }
   async function sincronizarRetornos(manual){
