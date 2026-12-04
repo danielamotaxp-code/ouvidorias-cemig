@@ -933,7 +933,7 @@ Diante disso, solicitamos uma nova análise do pedido, considerando os documento
         'A Cemig faz a leitura normalmente, mas às vezes demora para liberar a conta. Sem a fatura, não conseguimos conferir as informações nem faturar o cliente.',
         'Abra uma ouvidoria para <b>todo</b> caso de atraso na disponibilização da conta.'
       ],
-      quando:'Sempre que a leitura já foi feita e a conta ainda não aparece no sistema dentro do prazo habitual.',
+      quando:'Se a conta da Cemig do mês <b>não chegou até o dia 10</b> do mês seguinte: abra a partir do <b>dia 11</b> (ex.: conta de novembro que não chegou até 10/12 → abrir a partir de 11/12).',
       campos:[F_NOME_CLI, F_END_CLI, F_INST_CLI, F_UC_CLI,
         {k:'protocolo', label:'Protocolo genérico do dia', ph:'Nº gerado ao consultar uma usina', help:'Entre no login da Watt Wise na Cemig e consulte a instalação de qualquer usina: o sistema mostra um protocolo de atendimento. Pegue um novo a cada dia.'},
         F_PF],
