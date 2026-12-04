@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <script src="solicitadas.js?v=202612031410"></script>
-<script src="retornos.js?v=202611220900"></script>
+<script src="retornos.js?v=202612041400"></script>
 <script src="/central-atendimento/kit/acompanhamento.js?v=202611251305"></script>
 <style>
   :root{
@@ -304,7 +304,9 @@
   .ret-tab th{background:#f7f8f6;font-size:12px;color:var(--muted)}
   .ret-pill{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
   .ret-pill.responder{background:#fde4e1;color:#9b2c1f}.ret-pill.aguardando_cemig{background:#fff3cf;color:#7a5a00}
-  .ret-pill.verificar,.ret-pill.nova_ouvidoria{background:#fde4e1;color:#9b2c1f}.ret-pill.respondido{background:#e3eefc;color:#1d4f91}.ret-pill.encerrado{background:#e2f4e8;color:#1d5a37}
+  .ret-pill.verificar,.ret-pill.nova_ouvidoria{background:#fde4e1;color:#9b2c1f}.ret-pill.respondido{background:#e3eefc;color:#1d4f91}.ret-pill.encerrado,.ret-pill.resolvida{background:#e2f4e8;color:#1d5a37}.ret-pill.avaliar{background:#ffe1c7;color:#8a3d00}
+  .ret-aval{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.ret-aval .btn{padding:4px 10px;font-size:12px}
+  .sit-ouv{display:inline-block;margin-top:4px;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700}.sit-ouv.resolvida{background:#e2f4e8;color:#1d5a37}.sit-ouv.avaliar{background:#ffe1c7;color:#8a3d00}
   .ret-resp{display:grid;gap:6px;margin-top:6px}
   .ret-resp textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px;min-height:60px}
 
@@ -337,7 +339,7 @@
   .ret-grid small.cf{font-weight:600;color:#2e7d32}.ret-grid label.cf-confira small.cf{color:#b26a00}
   @media (max-width:720px){.sol-card{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="embutido.css?v=3">
+<link rel="stylesheet" href="embutido.css?v=4">
 </head>
 <body>
 
@@ -526,11 +528,13 @@
   <h3 class="ret-h3">Retornos recebidos</h3>
   <div class="chips" id="retFiltro">
     <button class="chip on" data-rf="">Todos</button>
+    <button class="chip" data-rf="avaliar">Avaliar</button>
     <button class="chip" data-rf="verificar">Precisamos verificar</button>
     <button class="chip" data-rf="nova_ouvidoria">Abrir nova ouvidoria</button>
     <button class="chip" data-rf="responder">Precisamos responder</button>
     <button class="chip" data-rf="aguardando_cemig">Aguardando a Cemig</button>
     <button class="chip" data-rf="respondido">Verificados</button>
+    <button class="chip" data-rf="resolvida">Resolvidas</button>
     <button class="chip" data-rf="encerrado">Encerrados</button>
     <button class="chip" data-rf="__sem">Sem ouvidoria na plataforma</button>
   </div>
@@ -2339,7 +2343,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
         <div class="c-prot"><div><div class="prot">${r.protocolo ? `${esc(r.protocolo)} <button class="iconbtn" data-copy="${esc(r.protocolo)}" title="Copiar protocolo">${ICON_COPY}</button>` : '<span class="none">—</span>'}</div>
           ${r.ns ? `<div class="sub2">NS ${esc(r.ns)}</div>` : ''}</div></div>
         <div class="c-resp resp">${esc(r.responsavel)}</div>
-        <div class="c-ret"><button class="ret ${r.retorno?'yes':'no'}" data-ret="${esc(r.id)}" ${pode?'':'disabled'} title="${pode?'Clique para alterar':''}"><span class="dot"></span>${r.retorno?'Respondido':'Aguardando'}</button></div>
+        <div class="c-ret"><button class="ret ${r.retorno?'yes':'no'}" data-ret="${esc(r.id)}" ${pode?'':'disabled'} title="${pode?'Clique para alterar':''}"><span class="dot"></span>${r.retorno?'Respondido':'Aguardando'}</button>${(so => so ? `<br><span class="sit-ouv ${so}" title="Pelo retorno da Cemig (aba Retornos)">${so === 'resolvida' ? 'Resolvida' : 'Avaliar'}</span>` : '')(situacaoOuvidoria(r))}</div>
         <div class="c-edit" style="display:flex;gap:2px"><button class="iconbtn" data-dados="${esc(r.id)}" title="Ver dados enviados para a Cemig">${ICON_DADOS}</button><button class="iconbtn" data-edit="${esc(r.id)}" title="Editar" ${pode?'':'disabled'}>${ICON_EDIT}</button></div>
       </div>`).join('');
 
@@ -2689,7 +2693,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   const RT = window.Retornos || {TIPOS: {}, SITUACOES: {}, NOVA: {}};
   const SEM = '__sem'; // retorno de ouvidoria feita antes da plataforma (não está no registro)
   const ARQ_SEM = 'retornos-sem-cadastro.json';
-  let retFila = [], retFiltro = '', retEditando = null, pdfLib = null, ocrW = null, semCadastro = [], semSha = null;
+  let retFila = [], retFiltro = '', retEditando = null, retPre = {}, pdfLib = null, ocrW = null, semCadastro = [], semSha = null;
   async function carregarPdf(){
     if(pdfLib) return pdfLib;
     pdfLib = await import(new URL('vendor/pdfjs/pdf.min.mjs', location.href).href);
@@ -2874,6 +2878,14 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     const ids = new Set(faltam.map(r => r.id));
     try{ await alterar(l => l.map(z => ids.has(z.id) ? Object.assign({}, z, {retorno: true}) : z), `Retorno marcado pelas respostas da Cemig (${faltam.length})`); agendarGoogle(); }catch(e){}
   }
+  function sitHoje(r, t){ return RT.situacaoHoje ? RT.situacaoHoje(t, r && r.retornos) : t.situacao; }
+  // situação da ouvidoria pelo retorno mais recente: Resolvida / Avaliar / ''
+  function situacaoOuvidoria(r){
+    const rs = (r.retornos || []).slice().sort((a, b) => String(b.dataISO || '').localeCompare(String(a.dataISO || '')));
+    if(!rs.length) return '';
+    if(rs.some(t => t.situacao === 'resolvida')) return 'resolvida';
+    return rs.some(t => sitHoje(r, t) === 'avaliar') ? 'avaliar' : '';
+  }
   const todosRetornos = () => registros.flatMap(r => (r.retornos || []).map(t => ({r, t})))
     .concat(semCadastro.map(t => ({r: {id: '', nome: t.nome || '', uc: t.uc || '', instalacao: t.instalacao || '', reclamacao: '', protocolo: '', responsavel: '', semCadastro: true}, t})))
     .sort((a, b) => String(b.t.dataISO || b.t.recebidoEm || '').localeCompare(String(a.t.dataISO || a.t.recebidoEm || '')));
@@ -2883,7 +2895,8 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
     const g = G(), on = !!(g && g.conectado && g.conectado());
     $('retG').innerHTML = on ? '<span class="gdot"></span><span>Google conectado: a planilha Retornos das Ouvidorias é atualizada ao salvar.</span>'
       : '<span>Para preencher a planilha Retornos das Ouvidorias, clique em <b>Conectar Google</b> no topo da página. Os retornos ficam salvos mesmo assim.</span>';
-    const itens = todosRetornos().filter(({r, t}) => !retFiltro || (retFiltro === SEM ? r.semCadastro : t.situacao === retFiltro));
+    const itens = todosRetornos().filter(({r, t}) => !retFiltro || (retFiltro === SEM ? r.semCadastro : sitHoje(r, t) === retFiltro));
+    $('retFiltro').querySelectorAll('[data-rf]').forEach(b => { const k = b.dataset.rf; if(!k || k === SEM) return; b.dataset.nome = b.dataset.nome || b.textContent; const n = todosRetornos().filter(({r, t}) => sitHoje(r, t) === k).length; b.textContent = b.dataset.nome + (n ? ` (${n})` : ''); });
     const nSem = semCadastro.length; const bSem = $('retFiltro').querySelector('[data-rf="__sem"]'); if(bSem) bSem.textContent = `Sem ouvidoria na plataforma (${nSem})`;
     $('retLista').innerHTML = itens.length ? `<table class="ret-tab"><thead><tr><th>Data</th><th>Cliente / ouvidoria</th><th>O que a Cemig respondeu</th><th>Prazo</th><th>O que vamos fazer</th><th>Situação</th><th>Nossa resposta</th></tr></thead><tbody>${itens.map(({r, t}) => `<tr>
       <td>${esc(fmtData(t.dataISO))}</td>
@@ -2891,23 +2904,31 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       <td><small>${esc(RT.TIPOS[t.tipo] || t.tipo)}</small><br>${esc((t.resumo || '').slice(0, 220))}${(t.resumo || '').length > 220 ? '…' : ''}</td>
       <td>${esc(fmtData(prazoRet(t)))}</td>
       <td style="white-space:pre-line">${esc((t.acao || t.pedido || '').slice(0, 700))}<br><small>Nova ouvidoria: <b>${esc(RT.NOVA[t.novaOuvidoria || 'avaliar'] || '')}${t.tipoNova ? ' · Reclamação ' + esc(t.tipoNova) : ''}</b>${t.solicitacaoId ? ' · já está em Ouvidorias solicitadas' : ''}${t.responsavelAval ? ' · avalia: ' + esc(t.responsavelAval) : ''}</small></td>
-      <td><span class="ret-pill ${esc(t.situacao)}">${esc(RT.SITUACOES[t.situacao] || t.situacao)}</span></td>
+      <td><span class="ret-pill ${esc(sitHoje(r, t))}">${esc(RT.SITUACOES[sitHoje(r, t)] || t.situacao)}</span>${sitHoje(r, t) === 'avaliar' ? `<br><small>A Cemig resolveu ou vamos cobrar com outra ouvidoria?</small><span class="ret-aval"><button class="btn" type="button" data-rraval="resolvida|${esc(r.id || SEM)}|${esc(t.id)}">A Cemig resolveu</button><button class="btn" type="button" data-rraval="cobrar|${esc(r.id || SEM)}|${esc(t.id)}">Abrir outra ouvidoria</button></span>` : ''}</td>
       <td>${retEditando === t.id ? `<div class="ret-resp"><textarea id="rrTxt" placeholder="O que verificamos / respondemos">${esc(t.nossaResposta || '')}</textarea>
           <input type="date" id="rrData" value="${esc(t.respostaData || isoHoje())}">
-          <select id="rrSit">${Object.keys(RT.SITUACOES).map(v => `<option value="${v}" ${v === t.situacao ? 'selected' : ''}>${esc(RT.SITUACOES[v])}</option>`).join('')}</select>
+          <select id="rrSit">${Object.keys(RT.SITUACOES).map(v => `<option value="${v}" ${v === (retPre.sit || t.situacao) ? 'selected' : ''}>${esc(RT.SITUACOES[v])}</option>`).join('')}</select>
           <input id="rrResp" list="rrPessoas" placeholder="Responsável pela avaliação" value="${esc(t.responsavelAval || '')}"><datalist id="rrPessoas">${[...new Set(registros.map(z => z.responsavel).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-          <select id="rrNova">${Object.keys(RT.NOVA).map(v => `<option value="${v}" ${v === (t.novaOuvidoria || 'avaliar') ? 'selected' : ''}>Nova ouvidoria: ${esc(RT.NOVA[v])}</option>`).join('')}</select>
+          <select id="rrNova">${Object.keys(RT.NOVA).map(v => `<option value="${v}" ${v === (retPre.nova || t.novaOuvidoria || 'avaliar') ? 'selected' : ''}>Nova ouvidoria: ${esc(RT.NOVA[v])}</option>`).join('')}</select>
           <select id="rrTipoNova"><option value="">Tipo da nova ouvidoria…</option>${Object.keys(SOL.TIPOS).map(n => `<option value="${n}" ${+n === +t.tipoNova ? 'selected' : ''}>${esc(SOL.TIPOS[n])}</option>`).join('')}</select>
           <span><button class="btn primary" type="button" data-rrsalva="${esc(r.id || SEM)}|${esc(t.id)}">Salvar</button> <button class="lnk" type="button" data-rrcancela="1">Cancelar</button></span></div>`
         : `${t.nossaResposta ? esc(t.nossaResposta.slice(0, 160)) + (t.respostaData ? `<br><small>${esc(fmtData(t.respostaData))}</small>` : '') + '<br>' : ''}<button class="lnk" type="button" data-rredita="${esc(t.id)}">${t.nossaResposta ? 'Editar' : 'Registrar o que foi feito'}</button>`}</td></tr>`).join('')}</tbody></table>`
       : '<p class="count-note">Nenhum retorno aqui.</p>';
     $('retLista').querySelectorAll('[data-rdados]').forEach(b => b.onclick = () => abrirDados(b.dataset.rdados));
     $('retLista').querySelectorAll('[data-retpdf2]').forEach(b => b.onclick = () => baixarArquivo({caminho: b.dataset.retpdf2, nome: b.dataset.retpdf2.split('/').pop()}, true));
-    $('retLista').querySelectorAll('[data-rredita]').forEach(b => b.onclick = () => { retEditando = b.dataset.rredita; renderRetornos(); });
-    $('retLista').querySelectorAll('[data-rrcancela]').forEach(b => b.onclick = () => { retEditando = null; renderRetornos(); });
+    $('retLista').querySelectorAll('[data-rredita]').forEach(b => b.onclick = () => { retEditando = b.dataset.rredita; retPre = {}; renderRetornos(); });
+    $('retLista').querySelectorAll('[data-rrcancela]').forEach(b => b.onclick = () => { retEditando = null; retPre = {}; renderRetornos(); });
+    // Avaliar: "A Cemig resolveu" -> Resolvida; "Abrir outra ouvidoria" -> nova ouvidoria (escolhe o tipo e salva)
+    $('retLista').querySelectorAll('[data-rraval]').forEach(b => b.onclick = () => {
+      const [acao, , tid] = b.dataset.rraval.split('|');
+      retEditando = tid; retPre = acao === 'resolvida' ? {sit: 'resolvida', nova: 'nao'} : {sit: 'nova_ouvidoria', nova: 'sim'};
+      renderRetornos(); const tx = $('rrTxt'); if(tx){ if(!tx.value) tx.placeholder = acao === 'resolvida' ? 'O que conferimos (ex.: fatura de dezembro já veio com a compensação)' : 'Por que vamos cobrar de novo'; tx.focus(); }
+    });
     $('retLista').querySelectorAll('[data-rrsalva]').forEach(b => b.onclick = async () => {
       const [rid, tid] = b.dataset.rrsalva.split('|'), patch = {nossaResposta: $('rrTxt').value.trim(), respostaData: $('rrData').value, situacao: $('rrSit').value, novaOuvidoria: $('rrNova').value, tipoNova: $('rrTipoNova').value ? +$('rrTipoNova').value : '', responsavelAval: $('rrResp').value.trim(), respondidoPor: quem()};
       if(patch.novaOuvidoria === 'sim' && !patch.tipoNova){ toast('Escolha o tipo da nova ouvidoria.'); return; }
+      if(patch.situacao === 'avaliar') patch.situacao = 'aguardando_cemig'; // Avaliar vem sozinho pelo prazo
+      retPre = {};
       b.disabled = true;
       try{
         if(rid === SEM) await alterarSemCadastro(l => l.map(t => t.id === tid ? Object.assign({}, t, patch) : t), `Retorno sem cadastro atualizado (${quem()})`);
@@ -2929,7 +2950,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
   function linhaRet(r, t){
     return [fmtData(t.dataISO), r.nome || '', r.instalacao || '', r.uc || t.uc || '', r.reclamacao ? 'Reclamação ' + r.reclamacao : '', r.protocolo || t.protocoloCitado || '', t.numOuvidoria || r.numOuvidoria || '',
       r.responsavel || '', RT.TIPOS[t.tipo] || t.tipo || '', t.resumo || '', fmtData(prazoRet(t)), t.acao || t.pedido || '', RT.NOVA[t.novaOuvidoria || 'avaliar'] || '', t.tipoNova ? 'Reclamação ' + t.tipoNova : '',
-      t.responsavelAval || '', t.nossaResposta || '', fmtData(t.respostaData), RT.SITUACOES[t.situacao] || t.situacao || '', r.semCadastro ? 'Não (feita antes da plataforma)' : 'Sim'];
+      t.responsavelAval || '', t.nossaResposta || '', fmtData(t.respostaData), RT.SITUACOES[sitHoje(r, t)] || t.situacao || '', r.semCadastro ? 'Não (feita antes da plataforma)' : 'Sim'];
   }
   // o que mudou na planilha (célula diferente do que a plataforma gravou por último) vira alteração no retorno
   function patchDaPlanilha(linha, gravado){
@@ -2968,7 +2989,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
       await criarSolicitacoesDosRetornos();
       // 2) grava a versão da plataforma na planilha
       let prox = Math.max(m.length, 1);
-      const cor = {verificar: {red: .99, green: .89, blue: .88}, nova_ouvidoria: {red: .98, green: .8, blue: .78}, responder: {red: .99, green: .89, blue: .88}, aguardando_cemig: {red: 1, green: .95, blue: .81}, respondido: {red: .89, green: .93, blue: .99}, encerrado: {red: .89, green: .96, blue: .91}};
+      const cor = {avaliar: {red: .99, green: .85, blue: .7}, resolvida: {red: .85, green: .94, blue: .87}, verificar: {red: .99, green: .89, blue: .88}, nova_ouvidoria: {red: .98, green: .8, blue: .78}, responder: {red: .99, green: .89, blue: .88}, aguardando_cemig: {red: 1, green: .95, blue: .81}, respondido: {red: .89, green: .93, blue: .99}, encerrado: {red: .89, green: .96, blue: .91}};
       const ped = [];
       todosRetornos().slice().reverse().forEach(({r, t}) => {
         const v = linhaRet(r, t), gravar = JSON.stringify(Object.fromEntries(RET_EDIT.map(k => [k, v[k]])));
@@ -2980,7 +3001,7 @@ Peço que sejam tomadas as providências necessárias com a maior brevidade poss
             r.semCadastro ? {userEnteredValue: {stringValue: ''}} : {userEnteredValue: {stringValue: 'Abrir ouvidoria'}, textFormatRuns: [{startIndex: 0, format: {link: {uri: PORTAL_CAD + r.id}}}]},
             {userEnteredValue: {stringValue: t.id}}, {userEnteredValue: {stringValue: gravar}}])}], fields: 'userEnteredValue,textFormatRuns'}});
         ped.push({repeatCell: {range: {sheetId: sid, startRowIndex: lin, endRowIndex: lin + 1, startColumnIndex: 0, endColumnIndex: RET_COLS},
-          cell: {userEnteredFormat: {backgroundColor: cor[t.situacao] || {red: 1, green: 1, blue: 1}, wrapStrategy: 'WRAP', verticalAlignment: 'TOP'}}, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.wrapStrategy,userEnteredFormat.verticalAlignment'}});
+          cell: {userEnteredFormat: {backgroundColor: cor[sitHoje(r, t)] || {red: 1, green: 1, blue: 1}, wrapStrategy: 'WRAP', verticalAlignment: 'TOP'}}, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.wrapStrategy,userEnteredFormat.verticalAlignment'}});
         ped.push({updateBorders: {range: {sheetId: sid, startRowIndex: lin, endRowIndex: lin + 1, startColumnIndex: 0, endColumnIndex: RET_COLS},
           top: {style: 'SOLID', width: 1}, bottom: {style: 'SOLID', width: 1}, left: {style: 'SOLID', width: 1}, right: {style: 'SOLID', width: 1}, innerVertical: {style: 'SOLID', width: 1}}});
       });
