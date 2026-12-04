@@ -27,13 +27,13 @@
   // situação que vale hoje: aguardando a Cemig com o prazo vencido e sem retorno resolvido depois -> Avaliar (pedido da Paula, 04/12/2026)
   var FECHADAS = ['resolvida', 'encerrado'];
   function situacaoHoje(t, outros, hojeISO) {
-    if (!t || t.situacao !== 'aguardando_cemig') return t ? t.situacao : '';
+    if (!t || t.situacao !== 'aguardando_cemig' || t.novaDecidida) return t ? t.situacao : '';
     var prazo = t.prazo || ''; hojeISO = hojeISO || new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
     if (!prazo || prazo >= hojeISO) return t.situacao;
     var resolvidoDepois = (outros || []).some(function (x) { return x !== t && FECHADAS.indexOf(x.situacao) >= 0 && String(x.dataISO || '') >= String(t.dataISO || ''); });
     return resolvidoDepois ? t.situacao : 'avaliar';
   }
-  var NOVA = { avaliar: 'A avaliar', sim: 'Sim', nao: 'Não' };
+  var NOVA = { avaliar: 'Avaliar', sim: 'Sim', nao: 'Não' };
   // prazo: data + N dias úteis (sem sábado e domingo)
   function maisDiasUteis(iso, n) {
     if (!iso) return '';
