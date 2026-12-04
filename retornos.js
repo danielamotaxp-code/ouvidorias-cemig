@@ -19,6 +19,7 @@
     verificar: 'Precisamos verificar',
     nova_ouvidoria: 'Abrir nova ouvidoria',
     responder: 'Precisamos responder à Cemig',
+    respondemos: 'Respondemos à Cemig – aguardando o retorno deles',
     avaliar: 'Avaliar (prazo da Cemig venceu)',
     respondido: 'Verificado / respondido',
     resolvida: 'Resolvida',

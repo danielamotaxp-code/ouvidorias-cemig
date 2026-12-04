@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <script src="solicitadas.js?v=202612041430"></script>
-<script src="retornos.js?v=202612041420"></script>
+<script src="retornos.js?v=202612041440"></script>
 <script src="/central-atendimento/kit/acompanhamento.js?v=202611251305"></script>
 <style>
   :root{
@@ -304,7 +304,7 @@
   .ret-tab th{background:#f7f8f6;font-size:12px;color:var(--muted)}
   .ret-pill{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
   .ret-pill.responder{background:#fde4e1;color:#9b2c1f}.ret-pill.aguardando_cemig{background:#fff3cf;color:#7a5a00}
-  .ret-pill.verificar,.ret-pill.nova_ouvidoria{background:#fde4e1;color:#9b2c1f}.ret-pill.respondido{background:#e3eefc;color:#1d4f91}.ret-pill.encerrado,.ret-pill.resolvida{background:#e2f4e8;color:#1d5a37}.ret-pill.avaliar{background:#ffe1c7;color:#8a3d00}
+  .ret-pill.verificar,.ret-pill.nova_ouvidoria{background:#fde4e1;color:#9b2c1f}.ret-pill.respondido{background:#e3eefc;color:#1d4f91}.ret-pill.respondemos{background:#e3eefc;color:#1d4f91}.ret-pill.encerrado,.ret-pill.resolvida{background:#e2f4e8;color:#1d5a37}.ret-pill.avaliar{background:#ffe1c7;color:#8a3d00}
   .ret-aval{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.ret-aval .btn{padding:4px 10px;font-size:12px}
   .sit-ouv{display:inline-block;margin-top:4px;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700}.sit-ouv.resolvida{background:#e2f4e8;color:#1d5a37}.sit-ouv.avaliar{background:#ffe1c7;color:#8a3d00}
   .ret-resp{display:grid;gap:6px;margin-top:6px}
@@ -339,7 +339,7 @@
   .ret-grid small.cf{font-weight:600;color:#2e7d32}.ret-grid label.cf-confira small.cf{color:#b26a00}
   @media (max-width:720px){.sol-card{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="embutido.css?v=4">
+<link rel="stylesheet" href="embutido.css?v=5">
 </head>
 <body>
 
@@ -533,6 +533,7 @@
     <button class="chip" data-rf="nova_ouvidoria">Abrir nova ouvidoria</button>
     <button class="chip" data-rf="responder">Precisamos responder</button>
     <button class="chip" data-rf="aguardando_cemig">Aguardando a Cemig</button>
+    <button class="chip" data-rf="respondemos">Respondemos à Cemig</button>
     <button class="chip" data-rf="respondido">Verificados</button>
     <button class="chip" data-rf="resolvida">Resolvidas</button>
     <button class="chip" data-rf="encerrado">Encerrados</button>
@@ -2992,7 +2993,7 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
       if(patch.novaOuvidoria === 'sim' && !patch.tipoNova){ toast('Escolha o tipo da nova ouvidoria.'); return; }
       if(patch.situacao === 'avaliar') patch.situacao = 'aguardando_cemig'; // Avaliar vem sozinho pelo prazo
       patch.novaDecidida = patch.novaOuvidoria !== 'avaliar';
-      if(patch.novaOuvidoria === 'nao' && ['aguardando_cemig', 'verificar', 'respondido', 'responder'].includes(patch.situacao)) patch.situacao = 'resolvida'; // não precisa abrir = resolvida
+      if(patch.nossaResposta && patch.situacao === 'responder') patch.situacao = 'respondemos';
       retPre = {};
       b.disabled = true;
       try{
@@ -3044,8 +3045,9 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
     if(mudou(17)) p.respostaData = deBR(cel(17));
     if(mudou(18)){ const k = chaveDe(RT.SITUACOES, cel(18)); if(k) p.situacao = k === 'avaliar' ? 'aguardando_cemig' : k; }
     if(p.novaOuvidoria === 'sim' && !p.situacao) p.situacao = 'nova_ouvidoria';
+    // a Cemig pediu algo e escrevemos a nossa resposta: Respondemos à Cemig (aguardando o retorno deles)
+    if(p.nossaResposta && !p.situacao && t0.situacao === 'responder') p.situacao = 'respondemos';
     if(p.novaOuvidoria === 'sim' && !p.tipoNova && !t0.tipoNova && t0.tipo === 'registro') p.tipoNova = 10; // passou do prazo sem retorno
-    if(p.novaOuvidoria === 'nao' && !p.situacao) p.situacao = 'resolvida'; // não precisa abrir = resolvida
     if(mudou(0)){
       if(cel(0) === 'true') Object.assign(p, {situacao: 'resolvida', novaOuvidoria: 'nao', novaDecidida: true});
       else if((p.situacao || t0.situacao) === 'resolvida') Object.assign(p, {situacao: 'aguardando_cemig', novaOuvidoria: 'avaliar', novaDecidida: false});
@@ -3079,7 +3081,7 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
       await criarSolicitacoesDosRetornos();
       // 2) grava a versão da plataforma na planilha
       let prox = Math.max(m.length, 1);
-      const cor = {avaliar: {red: .99, green: .85, blue: .7}, resolvida: {red: .85, green: .94, blue: .87}, verificar: {red: .99, green: .89, blue: .88}, nova_ouvidoria: {red: .98, green: .8, blue: .78}, responder: {red: .99, green: .89, blue: .88}, aguardando_cemig: {red: 1, green: .95, blue: .81}, respondido: {red: .89, green: .93, blue: .99}, encerrado: {red: .89, green: .96, blue: .91}};
+      const cor = {respondemos: {red: .87, green: .92, blue: .99}, avaliar: {red: .99, green: .85, blue: .7}, resolvida: {red: .85, green: .94, blue: .87}, verificar: {red: .99, green: .89, blue: .88}, nova_ouvidoria: {red: .98, green: .8, blue: .78}, responder: {red: .99, green: .89, blue: .88}, aguardando_cemig: {red: 1, green: .95, blue: .81}, respondido: {red: .89, green: .93, blue: .99}, encerrado: {red: .89, green: .96, blue: .91}};
       const ped = [];
       todosRetornos().slice().reverse().forEach(({r, t}) => {
         const v = linhaRet(r, t), gravar = JSON.stringify(Object.fromEntries(RET_EDIT.map(k => [k, v[k]])));

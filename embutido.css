@@ -51,3 +51,4 @@ html.escuro button.lnk:not(.gstatus button) { background: #2a3440; border: 1px s
 html.escuro .protbox { background: #222a33; color: var(--ink); border-color: var(--line); }
 html.escuro .ret-pill.resolvida, html.escuro .sit-ouv.resolvida { background: #173022; color: #9fe0b8; }
 html.escuro .ret-pill.avaliar, html.escuro .sit-ouv.avaliar { background: #3d2412; color: #ffb27a; }
+html.escuro .ret-pill.respondemos { background: #1b2a40; color: #9cc3ff; }
