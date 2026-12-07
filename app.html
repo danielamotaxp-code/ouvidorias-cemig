@@ -147,6 +147,7 @@
   .search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
   .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--soft)}
   .chips{display:flex;gap:6px}
+  .ret-busca{display:flex;align-items:center;gap:10px;margin:0 0 10px}.ret-busca input{flex:0 1 420px;font:inherit;padding:9px 12px;border:1px solid var(--line,#d8dde3);border-radius:10px;background:var(--surface,#fff);color:inherit}
   .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--muted)}
   .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
   .toolbar select{border:1px solid #d4dad5;border-radius:9px;padding:7px 10px;background:#fff;font-size:13.5px;color:var(--ink)}
@@ -526,6 +527,7 @@
   <div id="retFila"></div>
   <div id="retAcoes" class="ret-acoes" hidden><button class="btn primary" id="retSalvar" type="button">Salvar retornos</button><span id="retMsg" class="ret-msg"></span></div>
   <h3 class="ret-h3">Retornos recebidos</h3>
+  <div class="ret-busca"><input type="search" id="retBusca" placeholder="Pesquisar por protocolo, nome ou instalação" aria-label="Pesquisar retornos" autocomplete="off"><span id="retBuscaQtd" class="count-note"></span></div>
   <div class="chips" id="retFiltro">
     <button class="chip on" data-rf="">Todos</button>
     <button class="chip" data-rf="avaliar">Avaliar</button>
@@ -2940,13 +2942,23 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
   const todosRetornos = () => registros.flatMap(r => (r.retornos || []).map(t => ({r, t})))
     .concat(semCadastro.map(t => ({r: {id: '', nome: t.nome || '', uc: t.uc || '', instalacao: t.instalacao || '', reclamacao: '', protocolo: '', responsavel: '', semCadastro: true}, t})))
     .sort((a, b) => String(b.t.dataISO || b.t.recebidoEm || '').localeCompare(String(a.t.dataISO || a.t.recebidoEm || '')));
+  const normBusca = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   function renderRetornos(){
     if(!$('retLista')) return;
     $('retLinkPlan').href = $('retAbrirPlan').href = linkRetornos(); $('retExcel').href = linkExcel(linkRetornos());
     const g = G(), on = !!(g && g.conectado && g.conectado());
     $('retG').innerHTML = on ? '<span class="gdot"></span><span>Google conectado: a planilha Retornos das Ouvidorias é atualizada ao salvar.</span>'
       : '<span>Para preencher a planilha Retornos das Ouvidorias, clique em <b>Conectar Google</b> no topo da página. Os retornos ficam salvos mesmo assim.</span>';
-    const itens = todosRetornos().filter(({r, t}) => !retFiltro || (retFiltro === SEM ? r.semCadastro : sitHoje(r, t) === retFiltro));
+    const q = String(($('retBusca') || {}).value || '').trim(), qn = normBusca(q), qd = q.replace(/\D/g, '');
+    const bate = ({r, t}) => {
+      if(!q) return true;
+      const nums = [r.protocolo, r.instalacao, r.uc, r.ns, r.numOuvidoria, t.numOuvidoria, t.protocoloCitado, t.uc, t.instalacao].map(x => String(x || '').replace(/\D/g, '')).filter(Boolean);
+      if(qd.length >= 4 && nums.some(n => n.includes(qd) || n.replace(/^0+/, '').includes(qd.replace(/^0+/, '')))) return true;
+      const txt = normBusca([r.nome, t.nome].join(' '));
+      return qn.split(' ').filter(Boolean).every(p => txt.includes(p));
+    };
+    const itens = todosRetornos().filter(({r, t}) => !retFiltro || (retFiltro === SEM ? r.semCadastro : sitHoje(r, t) === retFiltro)).filter(bate);
+    if($('retBuscaQtd')) $('retBuscaQtd').textContent = q ? `${itens.length} encontrado(s)` : '';
     $('retFiltro').querySelectorAll('[data-rf]').forEach(b => { const k = b.dataset.rf; if(!k || k === SEM) return; b.dataset.nome = b.dataset.nome || b.textContent; const n = todosRetornos().filter(({r, t}) => sitHoje(r, t) === k).length; b.textContent = b.dataset.nome + (n ? ` (${n})` : ''); });
     const nSem = semCadastro.length; const bSem = $('retFiltro').querySelector('[data-rf="__sem"]'); if(bSem) bSem.textContent = `Sem ouvidoria na plataforma (${nSem})`;
     $('retLista').innerHTML = itens.length ? `<table class="ret-tab"><thead><tr><th>Data</th><th>Cliente / ouvidoria</th><th>O que a Cemig respondeu</th><th>Prazo</th><th>O que vamos fazer</th><th>Situação</th><th>Nossa resposta</th></tr></thead><tbody>${itens.map(({r, t}) => `<tr>
@@ -3155,6 +3167,7 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
     drop.addEventListener('drop', e => lerRetornos([...(e.dataTransfer.files || [])]));
     $('retSalvar').onclick = salvarRetornos;
     $('retSinc').onclick = () => sincronizarRetornos(true);
+    $('retBusca').oninput = () => renderRetornos();
     $('retFiltro').querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { retFiltro = b.dataset.rf; $('retFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); renderRetornos(); });
   })();
 
