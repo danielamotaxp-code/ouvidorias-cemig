@@ -496,7 +496,7 @@
 
   <h3 class="ret-h3" id="solAxTit">Solicitações da Auditoria XML (Faturas e Contratos)</h3>
   <div class="sol-ajuda">
-    Envie a planilha gerada na <b>Auditoria XML</b> (Faturas Pendentes ou Contratos sem Faturas). A plataforma pega <b>só as ouvidorias que já podem ser abertas</b> (coluna A: 6, 7, 8 e 9 "já pode abrir") e cria as solicitações <b>aqui, separadas</b> dos pedidos feitos à mão (não entram no contador nem na planilha Ouvidorias Solicitadas). As que já foram solicitadas ou já foram abertas no mesmo mês de referência ficam de fora.
+    Envie a planilha gerada na <b>Auditoria XML</b> (Faturas Pendentes ou Contratos sem Faturas). A plataforma pega <b>só as ouvidorias que já podem ser abertas</b> (coluna A: 6, 7, 8 e 9 "já pode abrir") e cria as solicitações <b>aqui, separadas</b> dos pedidos feitos à mão (não entram na planilha Ouvidorias Solicitadas, mas aparecem no aviso lá em cima e no número da aba enquanto não forem abertas). As que já foram solicitadas ou já foram abertas no mesmo mês de referência ficam de fora.
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="solAxArq" accept=".xlsx,.xls"></div>
     <div id="solAxPrev"></div>
   </div>
@@ -3209,28 +3209,38 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
   // pedidos que ainda não têm ouvidoria (do mesmo mês de referência): contador na aba, faixa e aviso quando chega um novo
   const ehAx = s => s.origem === 'auditoria-xml';
   function faltamAbrir(){ return solicitacoes.filter(s => !ehAx(s) && !ouvidoriaDa(s)); }
+  // as que vieram da Auditoria XML e ainda não têm ouvidoria aberta (também avisam no topo)
+  function faltamAbrirAx(){ return solicitacoes.filter(s => ehAx(s) && !ouvidoriaDaAx(s)); }
+  function irParaAx(){ solAxFiltro = 'abrir'; try{ $('solAxFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.saf === 'abrir')); }catch(e){} irPara('solicitadas'); try{ renderSolAx(); }catch(e){} setTimeout(() => { try{ $('solAxTit').scrollIntoView({behavior: 'smooth', block: 'start'}); }catch(e){} }, 120); }
   const rotTipo = t => +t === 0 ? 'A definir' : 'Reclamação ' + t;
-  function descreverPedido(s){ const d = s.dados || {}; return `${rotTipo(s.tipo)} – ${d.nome || d.usinaNome || d.instalacao || d.usinaInst || 'cliente'}${s.mesRef ? ' (' + nomeMesRef(s.mesRef) + ')' : ''}`; }
+  function descreverPedido(s){ const d = s.dados || {}; return `${rotTipo(s.tipo)} – ${d.nome || d.usinaNome || d.instalacao || d.usinaInst || 'cliente'}${s.mesRef ? ' (' + nomeMesRef(s.mesRef) + ')' : ''}${s.origem === 'auditoria-xml' ? ' · Auditoria XML' : ''}`; }
   function avisarSolicitadas(){
     if(!token) return;
-    const falta = faltamAbrir(), n = falta.length;
+    const falta = faltamAbrir(), n = falta.length, faltaAx = faltamAbrirAx(), nAx = faltaAx.length, tot = n + nAx;
     const tab = document.querySelector('.tab[data-view="solicitadas"]');
-    if(tab) tab.innerHTML = 'Ouvidorias solicitadas' + (n ? ` <span style="background:#d9822b;color:#fff;border-radius:10px;padding:0 7px;font-size:.8em;margin-left:4px">${n}</span>` : '');
+    if(tab) tab.innerHTML = 'Ouvidorias solicitadas' + (tot ? ` <span style="background:#d9822b;color:#fff;border-radius:10px;padding:0 7px;font-size:.8em;margin-left:4px" title="${n} pedida${n === 1 ? '' : 's'} pela equipe · ${nAx} da Auditoria XML">${tot}</span>` : '');
     const box = $('solFaltam');
-    if(box) box.innerHTML = n ? `<div class="regwarn" style="margin:10px 0;background:#fff7ed;color:#7c2d12;border:2px solid #ea580c">🔔 <b>Temos que abrir ${n} ouvidoria${n > 1 ? 's' : ''}.</b> Pedidos que ainda não têm ouvidoria do mês de referência pedido. Veja em <b>Solicitações → A abrir</b>, abaixo.</div>` : '';
+    if(box){
+      const partes = [];
+      if(n) partes.push(`<div class="regwarn" style="margin:10px 0;background:#fff7ed;color:#7c2d12;border:2px solid #ea580c">🔔 <b>Temos que abrir ${n} ouvidoria${n > 1 ? 's' : ''}.</b> Pedidos que ainda não têm ouvidoria do mês de referência pedido. Veja em <b>Solicitações → A abrir</b>, abaixo.</div>`);
+      if(nAx) partes.push(`<div class="regwarn" style="margin:10px 0;background:#fff7ed;color:#7c2d12;border:2px solid #ea580c">🔔 <b>Temos que abrir ${nAx} ouvidoria${nAx > 1 ? 's' : ''} da Auditoria XML</b> (${[...new Set(faltaAx.map(s => s.deOnde + ' ' + nomeMesRef(s.mesRef)))].join(', ')}). <button type="button" class="btn primary" id="solFaltamAx" style="margin-left:6px">Ver as da Auditoria XML</button></div>`);
+      box.innerHTML = partes.join('');
+      if($('solFaltamAx')) $('solFaltamAx').onclick = irParaAx;
+    }
     // novos: pedidos sem ouvidoria que esta pessoa ainda não viu
     let vistos = store.get('ouv_sol_vistos', null);
     if(!vistos){ store.set('ouv_sol_vistos', solicitacoes.map(s => s.id)); return; } // primeira vez: não avisa dos antigos
-    const novos = falta.filter(s => !vistos.includes(s.id) && s.por !== quem());
+    const novos = falta.concat(faltaAx).filter(s => !vistos.includes(s.id) && s.por !== quem());
     store.set('ouv_sol_vistos', solicitacoes.map(s => s.id));
     if(!novos.length) return;
+    const soAx = novos.every(ehAx);
     const nt = $('solNotif');
     nt.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:#9a3412;font-size:1.02rem">🔔 ${novos.length > 1 ? novos.length + ' ouvidorias novas solicitadas' : 'Ouvidoria nova solicitada'}</b><button type="button" data-x title="Fechar" style="background:#1f2937;color:#fff;border:0;border-radius:6px;padding:2px 9px;cursor:pointer">×</button></div>
       <div style="margin:8px 0;color:#111827;font-weight:600">${novos.slice(0, 4).map(s => esc(descreverPedido(s)) + (s.por ? ` <span style="color:#374151;font-weight:400">· pedida por ${esc(s.por)}</span>` : '')).join('<br>')}${novos.length > 4 ? '<br>…' : ''}</div>
-      <div style="color:#111827">Temos que abrir <b style="color:#9a3412">${n}</b> ouvidoria${n > 1 ? 's' : ''}. <button type="button" class="btn primary" data-ver style="margin-left:6px">Ver</button></div>`;
+      <div style="color:#111827">Temos que abrir <b style="color:#9a3412">${tot}</b> ouvidoria${tot > 1 ? 's' : ''}${nAx ? ` (${nAx} da Auditoria XML)` : ''}. <button type="button" class="btn primary" data-ver style="margin-left:6px">Ver</button></div>`;
     nt.hidden = false;
     nt.querySelector('[data-x]').onclick = () => { nt.hidden = true; };
-    nt.querySelector('[data-ver]').onclick = () => { nt.hidden = true; solFiltro = 'abrir'; try{ $('solFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.sf === 'abrir')); }catch(e){} irPara('solicitadas'); };
+    nt.querySelector('[data-ver]').onclick = () => { nt.hidden = true; if(soAx) return irParaAx(); solFiltro = 'abrir'; try{ $('solFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.sf === 'abrir')); }catch(e){} irPara('solicitadas'); };
     try{ if(window.Notification && Notification.permission === 'granted') new Notification('Ouvidoria nova solicitada', {body: novos.map(descreverPedido).join('\n')}); }catch(e){}
   }
   // base de clientes da empresa (faturas + contratos): confirma a instalação lida e traz o CPF/CNPJ
@@ -3510,6 +3520,7 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
       }, `Ouvidorias da Auditoria XML: ${lote.length} solicitações (${x.deOnde} ${nomeMesRef(x.mesRef)}) – ${por}`);
       solicitacoes = dd.solicitacoes; axFila = null; $('solAxArq').value = '';
       desenharAx(); toast(`${lote.length} solicitações criadas ✓`);
+      try{ avisarSolicitadas(); }catch(e){}
       solAxFiltro = 'abrir'; $('solAxFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.saf === 'abrir'));
       renderSolicitadas();
       try{ $('solAxTit').scrollIntoView({behavior: 'smooth', block: 'start'}); }catch(e){}
