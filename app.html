@@ -527,7 +527,7 @@
   <div id="retFila"></div>
   <div id="retAcoes" class="ret-acoes" hidden><button class="btn primary" id="retSalvar" type="button">Salvar retornos</button><span id="retMsg" class="ret-msg"></span></div>
   <h3 class="ret-h3">Retornos recebidos</h3>
-  <div class="ret-busca"><input type="search" id="retBusca" placeholder="Pesquisar por protocolo, nome ou instalação" aria-label="Pesquisar retornos" autocomplete="off"><span id="retBuscaQtd" class="count-note"></span></div>
+  <div class="ret-busca"><input type="search" id="retBusca" placeholder="Pesquisar por protocolo, nome ou instalação" aria-label="Pesquisar retornos" autocomplete="off"><span id="retBuscaQtd" class="count-note"></span><a id="retPlanFiltro" class="lnk" target="_blank" rel="noopener"></a></div>
   <div class="chips" id="retFiltro">
     <button class="chip on" data-rf="">Todos</button>
     <button class="chip" data-rf="__auditar" title="Avaliar + Precisamos verificar + Precisamos responder: o que precisa de uma decisão">Para auditar</button>
@@ -2946,7 +2946,14 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
   const normBusca = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   function renderRetornos(){
     if(!$('retLista')) return;
-    $('retLinkPlan').href = $('retAbrirPlan').href = linkRetornos(); $('retExcel').href = linkExcel(linkRetornos());
+    $('retLinkPlan').href = linkRetornos(); $('retExcel').href = linkExcel(linkRetornos());
+    // a planilha abre já no filtro salvo igual ao escolhido aqui (Dados → Visualizações de filtro)
+    const PID_RET = '1uUQytd4TpLmxOibMlWKhlOAo_HZe4hAqgw9dA7_olHg', FV = {__auditar: '2007727548', avaliar: '1898776269', verificar: '935632550', resolvida: '893922124', [SEM]: '1399518832'};
+    const NOME_FV = {__auditar: 'Para auditar', avaliar: 'Avaliar', verificar: 'Precisamos verificar', resolvida: 'Resolvidas', [SEM]: 'Sem ouvidoria na plataforma'};
+    const pidAtual = (linkRetornos().match(/\/d\/([\w-]{20,})/) || [])[1], fv = pidAtual === PID_RET ? FV[retFiltro] : null;
+    const linkF = fv ? `https://docs.google.com/spreadsheets/d/${PID_RET}/edit#gid=0&fvid=${fv}` : linkRetornos();
+    $('retAbrirPlan').href = linkF; $('retAbrirPlan').textContent = fv ? `Abrir planilha (${NOME_FV[retFiltro]})` : 'Abrir planilha';
+    $('retPlanFiltro').href = linkF; $('retPlanFiltro').textContent = fv ? `Abrir “${NOME_FV[retFiltro]}” na planilha ↗` : ''; $('retPlanFiltro').hidden = !fv;
     const g = G(), on = !!(g && g.conectado && g.conectado());
     $('retG').innerHTML = on ? '<span class="gdot"></span><span>Google conectado: a planilha Retornos das Ouvidorias é atualizada ao salvar.</span>'
       : '<span>Para preencher a planilha Retornos das Ouvidorias, clique em <b>Conectar Google</b> no topo da página. Os retornos ficam salvos mesmo assim.</span>';
