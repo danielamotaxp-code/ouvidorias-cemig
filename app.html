@@ -1958,7 +1958,10 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
       toast('Baixando ' + a.nome + '…');
       const r = await ghFetch(`https://api.github.com/repos/${CFG.owner}/${CFG.repo}/contents/${a.caminho.split('/').map(encodeURIComponent).join('/')}?ref=${CFG.branch}`, {headers: {Accept: 'application/vnd.github.raw'}});
       if(!r.ok) throw {status: r.status};
-      const url = URL.createObjectURL(new Blob([await r.blob()], {type: a.tipo || 'application/octet-stream'}));
+      const ext = String(a.nome || a.caminho || '').split('.').pop().toLowerCase();
+      const tipoExt = {pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4'}[ext];
+      const url = URL.createObjectURL(new Blob([await r.blob()], {type: a.tipo || tipoExt || 'application/octet-stream'}));
+      if(abrir && !(a.tipo || tipoExt)) abrir = false; // tipo desconhecido: baixa com o nome certo
       const el = document.createElement('a'); el.href = url;
       if(abrir) el.target = '_blank'; else el.download = a.nome;
       document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -2132,6 +2135,7 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
   // Ao registrar a Reclamação 6, a linha do cliente na aba com a data (a que já existe) é atualizada na hora:
   // Colaborador (se vazio), situação, protocolo, data, link "Abrir ouvidoria" e linha verde (ou laranja se não foi enviada).
   const PORTAL_CAD = 'https://danielamotaxp-code.github.io/central-atendimento/#ouvidorias/cad/';
+  const PORTAL_RET = 'https://danielamotaxp-code.github.io/central-atendimento/#ouvidorias/retorno/';
   // se o Google não estiver conectado, guarda para atualizar assim que conectar (botão "Atualizar planilha Google")
   function filaFaturas(){ return store.get('ouv_fila_fat', []) || []; }
   async function processarFilaFaturas(){
@@ -2680,8 +2684,18 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
   }
   window.addEventListener('storage', e => { if(e.key === 'ouv_prefill' && e.newValue && token) aplicarPrefill(); });
   // link "Abrir ouvidoria" da planilha de ouvidorias das faturas: #ouvidorias/cad/<id do cadastro> abre o 📋 do cadastro
-  function abrirDoLink(){
+  async function abrirDoLink(){
     let h = ''; try{ h = window.top.location.hash; }catch(e){ h = location.hash; }
+    const mr = String(h).match(/^#ouvidorias\/retorno\/([\w-]+)/);
+    if(mr){
+      try{ window.top.history.replaceState(null, '', '#ouvidorias'); }catch(e){}
+      let it = todosRetornos().find(({t}) => t.id === mr[1]);
+      if(!it){ await lerSemCadastro(); it = todosRetornos().find(({t}) => t.id === mr[1]); }
+      if(!it){ toast('Não achei esse retorno (pode ter sido excluído).'); return; }
+      retFiltro = ''; $('retFiltro').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', !c.dataset.rf));
+      $('retBusca').value = mr[1]; irPara('retornos'); renderRetornos();
+      toast('Retorno de ' + (it.r.nome || it.t.nome || 'cliente') + ' aberto.'); return;
+    }
     const m = String(h).match(/^#ouvidorias\/cad\/([\w-]+)/); if(!m) return;
     const r = registros.find(x => x.id === m[1]);
     try{ window.top.history.replaceState(null, '', '#ouvidorias'); }catch(e){}
@@ -2960,6 +2974,7 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
     const q = String(($('retBusca') || {}).value || '').trim(), qn = normBusca(q), qd = q.replace(/\D/g, '');
     const bate = ({r, t}) => {
       if(!q) return true;
+      if(q === t.id) return true;
       const nums = [r.protocolo, r.instalacao, r.uc, r.ns, r.numOuvidoria, t.numOuvidoria, t.protocoloCitado, t.uc, t.instalacao].map(x => String(x || '').replace(/\D/g, '')).filter(Boolean);
       if(qd.length >= 4 && nums.some(n => n.includes(qd) || n.replace(/^0+/, '').includes(qd.replace(/^0+/, '')))) return true;
       const txt = normBusca([r.nome, t.nome].join(' '));
@@ -3106,14 +3121,14 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
       const cor = {respondemos: {red: .87, green: .92, blue: .99}, avaliar: {red: .99, green: .85, blue: .7}, resolvida: {red: .85, green: .94, blue: .87}, verificar: {red: .99, green: .89, blue: .88}, nova_ouvidoria: {red: .98, green: .8, blue: .78}, responder: {red: .99, green: .89, blue: .88}, aguardando_cemig: {red: 1, green: .95, blue: .81}, respondido: {red: .89, green: .93, blue: .99}, encerrado: {red: .89, green: .96, blue: .91}};
       const ped = [];
       todosRetornos().slice().reverse().forEach(({r, t}) => {
-        const v = linhaRet(r, t), gravar = JSON.stringify(Object.fromEntries(RET_EDIT.map(k => [k, v[k]])));
+        const v = linhaRet(r, t), gravar = JSON.stringify(Object.assign({v: 2}, Object.fromEntries(RET_EDIT.map(k => [k, v[k]])))); // v: 2 = ID com link (regrava as linhas uma vez)
         const lin = linhaDe[t.id] != null ? linhaDe[t.id] : prox++;
         const atual = m[lin] || [];
         if(linhaDe[t.id] != null && v.every((x, k) => celRet(atual[k], k) === String(x)) && String(atual[RET_COLS] || '') === gravar) return;
         ped.push({updateCells: {range: {sheetId: sid, startRowIndex: lin, endRowIndex: lin + 1, startColumnIndex: 0, endColumnIndex: RET_COLS + 1},
           rows: [{values: v.map(x => typeof x === 'boolean' ? {userEnteredValue: {boolValue: x}} : {userEnteredValue: {stringValue: String(x)}}).concat([
             r.semCadastro ? {userEnteredValue: {stringValue: ''}} : {userEnteredValue: {stringValue: 'Abrir ouvidoria'}, textFormatRuns: [{startIndex: 0, format: {link: {uri: PORTAL_CAD + r.id}}}]},
-            {userEnteredValue: {stringValue: t.id}}, {userEnteredValue: {stringValue: gravar}}])}], fields: 'userEnteredValue,textFormatRuns'}});
+            {userEnteredValue: {stringValue: t.id}, textFormatRuns: [{startIndex: 0, format: {link: {uri: PORTAL_RET + t.id}}}]}, {userEnteredValue: {stringValue: gravar}}])}], fields: 'userEnteredValue,textFormatRuns'}});
         ped.push({repeatCell: {range: {sheetId: sid, startRowIndex: lin, endRowIndex: lin + 1, startColumnIndex: 0, endColumnIndex: RET_COLS},
           cell: {userEnteredFormat: {backgroundColor: cor[sitHoje(r, t)] || {red: 1, green: 1, blue: 1}, wrapStrategy: 'WRAP', verticalAlignment: 'TOP'}}, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.wrapStrategy,userEnteredFormat.verticalAlignment'}});
         ped.push({updateBorders: {range: {sheetId: sid, startRowIndex: lin, endRowIndex: lin + 1, startColumnIndex: 0, endColumnIndex: RET_COLS},
