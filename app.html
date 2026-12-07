@@ -530,6 +530,7 @@
   <div class="ret-busca"><input type="search" id="retBusca" placeholder="Pesquisar por protocolo, nome ou instalação" aria-label="Pesquisar retornos" autocomplete="off"><span id="retBuscaQtd" class="count-note"></span></div>
   <div class="chips" id="retFiltro">
     <button class="chip on" data-rf="">Todos</button>
+    <button class="chip" data-rf="__auditar" title="Avaliar + Precisamos verificar + Precisamos responder: o que precisa de uma decisão">Para auditar</button>
     <button class="chip" data-rf="avaliar">Avaliar</button>
     <button class="chip" data-rf="verificar">Precisamos verificar</button>
     <button class="chip" data-rf="nova_ouvidoria">Abrir nova ouvidoria</button>
@@ -2957,9 +2958,11 @@ Diante disso, ${cli ? 'solicito' : 'solicitamos'} o retorno da ouvidoria nº ${M
       const txt = normBusca([r.nome, t.nome].join(' '));
       return qn.split(' ').filter(Boolean).every(p => txt.includes(p));
     };
-    const itens = todosRetornos().filter(({r, t}) => !retFiltro || (retFiltro === SEM ? r.semCadastro : sitHoje(r, t) === retFiltro)).filter(bate);
+    const AUDITAR = ['avaliar', 'verificar', 'responder'];
+    const naFila = ({r, t}) => !retFiltro || (retFiltro === SEM ? r.semCadastro : retFiltro === '__auditar' ? AUDITAR.includes(sitHoje(r, t)) : sitHoje(r, t) === retFiltro);
+    const itens = todosRetornos().filter(naFila).filter(bate);
     if($('retBuscaQtd')) $('retBuscaQtd').textContent = q ? `${itens.length} encontrado(s)` : '';
-    $('retFiltro').querySelectorAll('[data-rf]').forEach(b => { const k = b.dataset.rf; if(!k || k === SEM) return; b.dataset.nome = b.dataset.nome || b.textContent; const n = todosRetornos().filter(({r, t}) => sitHoje(r, t) === k).length; b.textContent = b.dataset.nome + (n ? ` (${n})` : ''); });
+    $('retFiltro').querySelectorAll('[data-rf]').forEach(b => { const k = b.dataset.rf; if(!k || k === SEM) return; b.dataset.nome = b.dataset.nome || b.textContent; const n = todosRetornos().filter(({r, t}) => k === '__auditar' ? ['avaliar', 'verificar', 'responder'].includes(sitHoje(r, t)) : sitHoje(r, t) === k).length; b.textContent = b.dataset.nome + (n ? ` (${n})` : ''); });
     const nSem = semCadastro.length; const bSem = $('retFiltro').querySelector('[data-rf="__sem"]'); if(bSem) bSem.textContent = `Sem ouvidoria na plataforma (${nSem})`;
     $('retLista').innerHTML = itens.length ? `<table class="ret-tab"><thead><tr><th>Data</th><th>Cliente / ouvidoria</th><th>O que a Cemig respondeu</th><th>Prazo</th><th>O que vamos fazer</th><th>Situação</th><th>Nossa resposta</th></tr></thead><tbody>${itens.map(({r, t}) => `<tr>
       <td>${esc(fmtData(t.dataISO))}</td>
